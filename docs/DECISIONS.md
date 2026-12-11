@@ -23,3 +23,36 @@ Consequence: unknown paths return Netlify's 404 page instead of the SPA. If a ca
 - **D9 - Run-level `errorCode`** is the first node failure's code (or `UPSTREAM_FAILED` when the only problem is skipped nodes); run `errorMessage` is a short safe message.
 - **D10 - Template test "seed creation is idempotent" is deferred to Phase 5**, because it needs the seed endpoint and database. The template tests assert unique slugs instead; the full upsert-twice test belongs with `POST /api/admin/seed`.
 - **D11 - Templates apply `layoutGraph` at module definition time.** `position` is required by the `Graph` type, so the template modules run `layoutGraph` once at import instead of the seed code doing it later; the stored graph is identical.
+
+## Phase 2 verification (2026-12-11, local `netlify dev` + curl)
+
+Environment: `netlify dev --no-open` (local server on `http://localhost:8888`), local database migrated with `netlify database migrations apply`. Request bodies were kept in files under `%TEMP%\opencode` (`wf.json`, `update.json`, `run.json`) to avoid PowerShell quoting issues.
+
+```powershell
+# health
+curl.exe -s -w "`n[%{http_code}]`n" http://localhost:8888/api/health
+
+# create a workflow: 201, returns { workflow, editToken }
+curl.exe -s -w "`n[%{http_code}]`n" -X POST http://localhost:8888/api/workflows `
+  -H "content-type: application/json" --data-binary "@$env:TEMP\opencode\wf.json"
+
+# update without the edit token: the function returns 403 (see note below)
+curl.exe -s -w "`n[%{http_code}]`n" -X PUT http://localhost:8888/api/workflows/<WORKFLOW_ID> `
+  -H "content-type: application/json" --data-binary "@$env:TEMP\opencode\update.json"
+
+# update with the edit token: 200, workflow name changed
+curl.exe -s -w "`n[%{http_code}]`n" -X PUT http://localhost:8888/api/workflows/<WORKFLOW_ID> `
+  -H "content-type: application/json" -H "x-edit-token: <EDIT_TOKEN>" `
+  --data-binary "@$env:TEMP\opencode\update.json"
+
+# create a run (run.json = {"workflowId":"<WORKFLOW_ID>"}): 201, status "queued", node runs "pending"
+curl.exe -s -w "`n[%{http_code}]`n" -X POST http://localhost:8888/api/runs `
+  -H "content-type: application/json" --data-binary "@$env:TEMP\opencode\run.json"
+
+# read the run back: 200 with cache-control: no-store
+curl.exe -s -i http://localhost:8888/api/runs/<RUN_ID>
+```
+
+Results: `GET /api/health` 200 `{"ok":true,"runsEnabled":true}`; workflow create 201; update with token 200; run create 201 (`queued`, all node runs `pending` with `upstreamNodeIds`); run read 200 with `cache-control: no-store`.
+
+Note: for the missing/wrong token the function logs show `Response with status 403`, but the local dev proxy then retries the pretty-URL variants (`.html`, `.htm`, `/index.html`, `/index.htm`) and returns the final 404 to the client. This is a `netlify dev` quirk; the handler's 403 is what production returns.

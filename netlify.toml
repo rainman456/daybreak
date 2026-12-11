@@ -2,6 +2,11 @@
   command = "bun run build"
   publish = "dist"
 
+[dev]
+  command = "bun run dev:client"
+  targetPort = 5173
+  framework = "#custom"
+
 [[redirects]]
   from = "/w/*"
   to = "/index.html"

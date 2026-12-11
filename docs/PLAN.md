@@ -53,11 +53,11 @@ Exit criteria: with `VITE_USE_MOCK=true` a visitor can open a template, edit, sa
 
 ## Phase 2 — Database layer and API (Fri Dec 11) [Track A]
 
-- [ ] 2.1 `lib/db`: Database client wrapper and the queries in `SPEC-DATA-MODEL.md` §3.
-- [ ] 2.2 `lib/http` (JSON helpers, error envelope, zod parsing), `lib/auth` (token hashing, constant-time compare), `lib/ratelimit`.
-- [ ] 2.3 Workflow endpoints (list, get, create, update, runs list).
-- [ ] 2.4 `POST /api/runs` and `GET /api/runs/:id` (creation and reading only; execution comes next).
-- [ ] 2.5 Handler tests with a fake database where practical.
+- [x] 2.1 `lib/db`: Database client wrapper and the queries in `SPEC-DATA-MODEL.md` §3.
+- [x] 2.2 `lib/http` (JSON helpers, error envelope, zod parsing), `lib/auth` (token hashing, constant-time compare), `lib/ratelimit`.
+- [x] 2.3 Workflow endpoints (list, get, create, update, runs list).
+- [x] 2.4 `POST /api/runs` and `GET /api/runs/:id` (creation and reading only; execution comes next).
+- [x] 2.5 Handler tests with a fake database where practical.
 
 Exit criteria: with `curl`, a workflow can be created, updated with the edit token (403 without it), and a run can be created and read back in `queued` state with all node runs `pending`.
 
