@@ -180,6 +180,68 @@ export function createFakeDb(options: { now: () => Date }): FakeDb {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .slice(0, limit);
     },
+    async claimRun(runId, startedAt) {
+      const run = runs.find((row) => row.id === runId);
+      if (!run || run.status !== "queued") return false;
+      run.status = "running";
+      run.startedAt = startedAt;
+      return true;
+    },
+    async insertNodeRuns(runId, nodeRuns) {
+      const run = runs.find((row) => row.id === runId);
+      if (!run) return;
+      for (const node of nodeRuns) {
+        if (run.nodeRuns.some((existing) => existing.nodeId === node.nodeId)) continue;
+        run.nodeRuns.push({
+          nodeId: node.nodeId,
+          nodeType: node.nodeType,
+          label: node.label,
+          status: "pending",
+          upstreamNodeIds: node.upstreamNodeIds,
+          inputText: null,
+          outputText: null,
+          outputJson: null,
+          model: null,
+          inputTokens: 0,
+          outputTokens: 0,
+          errorCode: null,
+          errorMessage: null,
+          startedAt: null,
+          finishedAt: null,
+        });
+      }
+    },
+    async updateNodeRun(runId, nodeId, patch) {
+      const run = runs.find((row) => row.id === runId);
+      const nodeRun = run?.nodeRuns.find((row) => row.nodeId === nodeId);
+      if (!nodeRun) return;
+      nodeRun.status = patch.status;
+      const defined = Object.fromEntries(
+        Object.entries(patch).filter(
+          ([key, value]) => key !== "status" && value !== undefined && value !== null,
+        ),
+      );
+      Object.assign(nodeRun, defined);
+    },
+    async finishRun(runId, finish) {
+      const run = runs.find((row) => row.id === runId);
+      if (!run) return;
+      run.status = finish.status;
+      run.inputTokens = finish.inputTokens;
+      run.outputTokens = finish.outputTokens;
+      run.errorCode = finish.errorCode;
+      run.errorMessage = finish.errorMessage;
+      run.finishedAt = finish.finishedAt;
+    },
+    async markRunTimedOut(runId, finishedAt) {
+      const run = runs.find((row) => row.id === runId);
+      if (!run || (run.status !== "queued" && run.status !== "running")) return false;
+      run.status = "failed";
+      run.errorCode = "TIMEOUT";
+      run.errorMessage = "Run exceeded the 10 minute limit.";
+      run.finishedAt = finishedAt;
+      return true;
+    },
   };
 
   return { db, workflows, runs };

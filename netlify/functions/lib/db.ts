@@ -61,6 +61,36 @@ export interface CountWindow {
   oldestCreatedAt: string | null;
 }
 
+export interface NodeRunInitRow {
+  nodeId: string;
+  nodeType: NodeType;
+  label: string;
+  upstreamNodeIds: string[];
+}
+
+export interface NodeRunPatch {
+  status: "running" | "succeeded" | "failed" | "skipped";
+  inputText?: string | null;
+  outputText?: string | null;
+  outputJson?: Brief | null;
+  model?: string | null;
+  inputTokens?: number;
+  outputTokens?: number;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+}
+
+export interface RunFinishPatch {
+  status: "succeeded" | "failed";
+  inputTokens: number;
+  outputTokens: number;
+  errorCode: string | null;
+  errorMessage: string | null;
+  finishedAt: string;
+}
+
 export interface CreateRunInput {
   workflowId: string;
   graphSnapshot: Graph;
@@ -91,6 +121,11 @@ export interface DaybreakDb {
   countInFlightRuns(since: string): Promise<number>;
   getRunDetail(runId: string): Promise<RunDetailRow | null>;
   listRunsForWorkflow(workflowId: string, limit: number, seedOnly: boolean | null): Promise<RunRow[]>;
+  claimRun(runId: string, startedAt: string): Promise<boolean>;
+  insertNodeRuns(runId: string, nodeRuns: NodeRunInitRow[]): Promise<void>;
+  updateNodeRun(runId: string, nodeId: string, patch: NodeRunPatch): Promise<void>;
+  finishRun(runId: string, finish: RunFinishPatch): Promise<void>;
+  markRunTimedOut(runId: string, finishedAt: string): Promise<boolean>;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -351,6 +386,72 @@ export function getDaybreakDb(): DaybreakDb {
                 order by created_at desc limit ${limit}
               `;
       return rows.map(mapRun);
+    },
+
+    async claimRun(runId, startedAt) {
+      const rows = await database.sql<{ id: string }>`
+        update runs set status = 'running', started_at = ${startedAt}::timestamptz
+        where id = ${runId}::uuid and status = 'queued'
+        returning id
+      `;
+      return rows.length > 0;
+    },
+
+    async insertNodeRuns(runId, nodeRuns) {
+      for (const node of nodeRuns) {
+        await database.sql`
+          insert into node_runs (run_id, node_id, node_type, label, status, upstream_node_ids)
+          values (${runId}::uuid, ${node.nodeId}, ${node.nodeType}, ${node.label}, 'pending', ${node.upstreamNodeIds})
+          on conflict (run_id, node_id) do nothing
+        `;
+      }
+    },
+
+    async updateNodeRun(runId, nodeId, patch) {
+      const outputJson = patch.outputJson === undefined || patch.outputJson === null
+        ? null
+        : JSON.stringify(patch.outputJson);
+      await database.sql`
+        update node_runs set
+          status = ${patch.status},
+          input_text = coalesce(${patch.inputText ?? null}, input_text),
+          output_text = coalesce(${patch.outputText ?? null}, output_text),
+          output_json = coalesce(${outputJson}::jsonb, output_json),
+          model = coalesce(${patch.model ?? null}, model),
+          input_tokens = coalesce(${patch.inputTokens ?? null}, input_tokens),
+          output_tokens = coalesce(${patch.outputTokens ?? null}, output_tokens),
+          error_code = coalesce(${patch.errorCode ?? null}, error_code),
+          error_message = coalesce(${patch.errorMessage ?? null}, error_message),
+          started_at = coalesce(${patch.startedAt ?? null}::timestamptz, started_at),
+          finished_at = coalesce(${patch.finishedAt ?? null}::timestamptz, finished_at)
+        where run_id = ${runId}::uuid and node_id = ${nodeId}
+      `;
+    },
+
+    async finishRun(runId, finish) {
+      await database.sql`
+        update runs set
+          status = ${finish.status},
+          input_tokens = ${finish.inputTokens},
+          output_tokens = ${finish.outputTokens},
+          error_code = ${finish.errorCode},
+          error_message = ${finish.errorMessage},
+          finished_at = ${finish.finishedAt}::timestamptz
+        where id = ${runId}::uuid
+      `;
+    },
+
+    async markRunTimedOut(runId, finishedAt) {
+      const rows = await database.sql<{ id: string }>`
+        update runs set
+          status = 'failed',
+          error_code = 'TIMEOUT',
+          error_message = 'Run exceeded the 10 minute limit.',
+          finished_at = ${finishedAt}::timestamptz
+        where id = ${runId}::uuid and status in ('queued', 'running')
+        returning id
+      `;
+      return rows.length > 0;
     },
   };
 }
