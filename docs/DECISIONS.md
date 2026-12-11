@@ -11,3 +11,15 @@ Consequence: unknown paths return Netlify's 404 page instead of the SPA. If a ca
 ## D2 - Build command uses bun (2026-12-11)
 
 `docs/SPEC-ARCHITECTURE.md` §8 says `npm run build`, but `AGENTS.md` sets bun as the package manager (npm is forbidden locally). `netlify.toml` uses `bun run build`; Bun 1.x is available in the Netlify build image.
+
+## Phase 1 ambiguities (SPEC-GRAPH-ENGINE / SPEC-TEMPLATES)
+
+- **D3 - `applyInputOverrides` does not throw on limit violations.** The spec says it "re-validates limits", but `SPEC-API.md` §3 validates the resulting graph afterwards and returns 400 itself. Implemented as a pure override application (unknown ids and non-input nodes ignored); the caller runs `validateGraph`.
+- **D4 - `parseBrief` vs the brief retry.** `parseBrief(raw, allowedSources)` parses, sanitizes sources and returns `{ ok: false }` on failure; the retry with the extra sentence and the paragraph fallback live in the brief node of `executeRun` (it owns the model client). `fallbackBrief` is exported separately.
+- **D5 - `UNREACHABLE_TO_BRIEF` is only checked when exactly one brief node exists.** Otherwise every node would report it in addition to `BRIEF_COUNT_INVALID`.
+- **D6 - Node id format is enforced by the zod schema, not `validateGraph`.** §1 constrains ids (1-32 chars, `[a-zA-Z0-9_-]`) but §3 defines no validation code for it.
+- **D7 - `Clock` includes `sleep(ms)`.** The 1500 ms retry delay must be deterministic in tests, and deps are limited to model, store and clock.
+- **D8 - Token totals count every model call**, including a brief retry's first attempt and calls made by nodes that end up failing.
+- **D9 - Run-level `errorCode`** is the first node failure's code (or `UPSTREAM_FAILED` when the only problem is skipped nodes); run `errorMessage` is a short safe message.
+- **D10 - Template test "seed creation is idempotent" is deferred to Phase 5**, because it needs the seed endpoint and database. The template tests assert unique slugs instead; the full upsert-twice test belongs with `POST /api/admin/seed`.
+- **D11 - Templates apply `layoutGraph` at module definition time.** `position` is required by the `Graph` type, so the template modules run `layoutGraph` once at import instead of the seed code doing it later; the stored graph is identical.

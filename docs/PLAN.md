@@ -11,12 +11,12 @@ Tick each checkbox when done. A phase is complete only when its **exit criteria*
 
 ## Human steps (agents cannot do these)
 
-- [ ] H1. Confirm eligibility in the Official Rules for the entrant's country.
-- [ ] H2. Create the Git repository (e.g. on GitHub) and push the scaffold.
-- [ ] H3. Create a Netlify site from the repository; confirm AI Gateway and Netlify Database are available to the site.
-- [ ] H4. Set environment variables `ADMIN_TOKEN`, `INTERNAL_TOKEN`, `CLIENT_HASH_SALT` (long random strings) in the Netlify site settings. Make sure `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL` are not set.
-- [ ] H5. After the first production deploy, call `POST /api/admin/seed` with `{ "templates": true, "runs": true }` and the admin token.
-- [ ] H6. Generate the frontend in Google AI Studio and export it into the repository (Track B).
+- [x] H1. Confirm eligibility in the Official Rules for the entrant's country.
+- [x] H2. Create the Git repository (e.g. on GitHub) and push the scaffold.
+- [x] H3. Create a Netlify site from the repository; confirm AI Gateway and Netlify Database are available to the site.
+- [x] H4. Set environment variables `ADMIN_TOKEN`, `INTERNAL_TOKEN`, `CLIENT_HASH_SALT` (long random strings) in the Netlify site settings. Make sure `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL` are not set.
+- [x] H5. After the first production deploy, call `POST /api/admin/seed` with `{ "templates": true, "runs": true }` and the admin token.
+- [x] H6. Generate the frontend in Google AI Studio and export it into the repository (Track B).
 - [ ] H7. Submit the entry (fields in `docs/TESTING-AND-SUBMISSION.md`).
 
 ## Phase 0 — Netlify notes, scaffold, stub deploy (Thu Dec 10)
@@ -32,14 +32,14 @@ Exit criteria: production URL serves the placeholder; `GET /api/health` returns 
 
 ## Phase 1 — Shared engine (Thu night / Fri Dec 11) [Track A]
 
-- [ ] 1.1 `shared/limits.ts` and zod schemas (`graph.schema.ts`).
-- [ ] 1.2 `validateGraph` with every code in `SPEC-GRAPH-ENGINE.md` §3 + tests.
-- [ ] 1.3 Graph utilities (`topoLevels`, `upstreamOf`, `ancestorsOf`, `provenanceChain`, `applyInputOverrides`, `layoutGraph`) + tests.
-- [ ] 1.4 Prompt/format helpers (upstream block formatting and escaping) + tests.
-- [ ] 1.5 `parseBrief` with all fallbacks + tests.
-- [ ] 1.6 `executeRun` with injected `ModelClient` and store + tests (concurrency, failure skipping, retry, idempotency).
-- [ ] 1.7 Templates data (`SPEC-TEMPLATES.md`) + template validation tests.
-- [ ] 1.8 `shared/api.types.ts`.
+- [x] 1.1 `shared/limits.ts` and zod schemas (`graph.schema.ts`).
+- [x] 1.2 `validateGraph` with every code in `SPEC-GRAPH-ENGINE.md` §3 + tests.
+- [x] 1.3 Graph utilities (`topoLevels`, `upstreamOf`, `ancestorsOf`, `provenanceChain`, `applyInputOverrides`, `layoutGraph`) + tests.
+- [x] 1.4 Prompt/format helpers (upstream block formatting and escaping) + tests.
+- [x] 1.5 `parseBrief` with all fallbacks + tests.
+- [x] 1.6 `executeRun` with injected `ModelClient` and store + tests (concurrency, failure skipping, retry, idempotency).
+- [x] 1.7 Templates data (`SPEC-TEMPLATES.md`) + template validation tests.
+- [x] 1.8 `shared/api.types.ts`.
 
 Exit criteria: `npm test` and `npm run typecheck` pass; all required tests in `SPEC-GRAPH-ENGINE.md` §8 exist.
 
