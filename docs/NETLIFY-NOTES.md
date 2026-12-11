@@ -164,6 +164,8 @@ export const config: Config = {
 
 For Daybreak, `GET /api/runs/:id` is `path: "/api/runs/:id"` and `context.params.id` is the run id. When a custom `path` is set the function is only available there, not at `/.netlify/functions/<name>`. `method: "GET"` (or an array) restricts methods; `excludedPath`, `preferStatic` and multiple `path` values are also supported.
 
+Observed on our xdaybreak deploy (2026-12-11): the SPA catch-all `/* -> /index.html 200` shadows function paths (redirects run before function routing), and a `config` declared with `as const` plus a single-string path was not picked up by the router. A plain object literal with `path` as an array and `method: "GET"` works, and the default `/.netlify/functions/health` URL then returns 404 as documented. See `docs/DECISIONS.md` D1 for the SPA rewrite decision.
+
 ### 2.3 Headers and client IP
 
 - Headers: standard `Request` API, e.g. `req.headers.get("x-internal-token")`.

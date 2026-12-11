@@ -25,8 +25,8 @@ Tick each checkbox when done. A phase is complete only when its **exit criteria*
 - [x] 0.2 Scaffold Vite + React + TypeScript, `shared/`, `netlify/functions/`, `netlify.toml` with SPA redirect, npm scripts from `AGENTS.md`, vitest, `.env.example`, `.gitignore`.
 - [x] 0.3 Add `health` function and a placeholder page.
 - [x] 0.4 Add the first migration (`SPEC-DATA-MODEL.md` §1) in the location the docs require.
-- [ ] 0.5 Human H2–H4: push, connect Netlify, set env vars, deploy to production (this also activates AI Gateway).
-- [ ] 0.6 Add a temporary smoke function or script proving one AI Gateway call succeeds in production, then remove it.
+- [x] 0.5 Human H2–H4: push, connect Netlify, set env vars, deploy to production (this also activates AI Gateway).
+- [x] 0.6 Add a temporary smoke function or script proving one AI Gateway call succeeds in production, then remove it.
 
 Exit criteria: production URL serves the placeholder; `GET /api/health` returns `{ ok: true }`; the migration is applied in the production database; one AI Gateway call succeeded from production.
 
