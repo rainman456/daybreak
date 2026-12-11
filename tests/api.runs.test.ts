@@ -17,6 +17,7 @@ interface RunResponse {
     isSeed: boolean;
     graph: Graph;
     brief: unknown;
+    errorCode: string | null;
     nodeRuns: { nodeId: string; status: string; upstreamNodeIds: string[] }[];
   };
 }
@@ -161,6 +162,27 @@ test("enforces the global in-flight limit but ignores runs older than ten minute
   }
   const allowed = await postRun(deps, { workflowId: fake.workflows[0].id });
   expect(allowed.status).toBe(201);
+});
+
+test("lazily fails a run stuck for more than ten minutes when it is read", async () => {
+  const { fake, deps } = setup();
+  const stale = makeRunDetailRow({
+    status: "queued",
+    createdAt: new Date(NOW.getTime() - 11 * 60 * 1000).toISOString(),
+  });
+  fake.runs.push(stale);
+
+  const response = await createRunHandler(deps)(
+    new Request(`http://localhost/api/runs/${stale.id}`),
+    { params: { id: stale.id }, ip: IP },
+  );
+
+  expect(response.status).toBe(200);
+  const body = (await response.json()) as RunResponse;
+  expect(body.run.status).toBe("failed");
+  expect(body.run.errorCode).toBe("TIMEOUT");
+  expect(fake.runs[0].status).toBe("failed");
+  expect(fake.runs[0].errorCode).toBe("TIMEOUT");
 });
 
 test("reads a run back with no-store, and 404s for unknown or malformed ids", async () => {
