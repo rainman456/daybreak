@@ -3,11 +3,11 @@
   publish = "dist"
 
 [[redirects]]
-  from = "/api/*"
-  to = "/api/:splat"
+  from = "/w/*"
+  to = "/index.html"
   status = 200
 
 [[redirects]]
-  from = "/*"
+  from = "/r/*"
   to = "/index.html"
   status = 200
