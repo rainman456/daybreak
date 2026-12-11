@@ -56,3 +56,10 @@ curl.exe -s -i http://localhost:8888/api/runs/<RUN_ID>
 Results: `GET /api/health` 200 `{"ok":true,"runsEnabled":true}`; workflow create 201; update with token 200; run create 201 (`queued`, all node runs `pending` with `upstreamNodeIds`); run read 200 with `cache-control: no-store`.
 
 Note: for the missing/wrong token the function logs show `Response with status 403`, but the local dev proxy then retries the pretty-URL variants (`.html`, `.htm`, `/index.html`, `/index.htm`) and returns the final 404 to the client. This is a `netlify dev` quirk; the handler's 403 is what production returns.
+
+## Phase 3 notes (2026-12-11)
+
+- **D12 - node runs are created twice by design.** `SPEC-GRAPH-ENGINE.md` §5.4 has `executeRun` create the node_run rows, while `SPEC-API.md` §3 also creates them at run creation. The executor store uses `insert ... on conflict (run_id, node_id) do nothing`, so the executor is idempotent and reuses the rows the API created.
+- **D13 - background functions work; Plan B not needed.** Verified locally: `execute-run-background` (config `background: true`, path `/api/internal/execute-run`) received the POST from `POST /api/runs`, claimed the run, persisted every node transition and finished the run. No Plan B.
+- **D14 - local AI Gateway calls are blocked on the Free tier.** In local `netlify dev`, the model call returns `403 Direct AI Gateway access is not available on the free tier (path: /.netlify/ai/v1/messages, type: disabled)`. The production smoke call in Phase 0 succeeded on the same account, so this is a local-dev limitation, not a code issue: full successful runs can only be verified on the deployed site. Locally the failure path was verified (failed ai node, skipped brief, run failed, structured logs only).
+- **D15 - retryability lives in `ModelError`.** The spec's §5.3 table maps both retryable 5xx and non-retryable other-4xx to `UPSTREAM_ERROR`, so `ModelError` carries a `retryable` flag; the engine retries once (after `clock.sleep(1500)`) only when it is set.

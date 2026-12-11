@@ -63,11 +63,11 @@ Exit criteria: with `curl`, a workflow can be created, updated with the edit tok
 
 ## Phase 3 — Executor and AI Gateway (Sat Dec 12) [Track A]
 
-- [ ] 3.1 `lib/model.ts`: Anthropic SDK client against AI Gateway with the error mapping in `SPEC-GRAPH-ENGINE.md` §5.3.
-- [ ] 3.2 `execute-run-background.ts`: claims the run and calls `executeRun` with the real model client and the database store.
-- [ ] 3.3 Trigger from `POST /api/runs` (Plan B in `SPEC-ARCHITECTURE.md` §4 if needed).
-- [ ] 3.4 `DAYBREAK_DISABLE_RUNS` kill switch and global/per-client limits.
-- [ ] 3.5 Lazy timeout rule on read.
+- [x] 3.1 `lib/model.ts`: Anthropic SDK client against AI Gateway with the error mapping in `SPEC-GRAPH-ENGINE.md` §5.3.
+- [x] 3.2 `execute-run-background.ts`: claims the run and calls `executeRun` with the real model client and the database store.
+- [x] 3.3 Trigger from `POST /api/runs` (Plan B in `SPEC-ARCHITECTURE.md` §4 if needed).
+- [x] 3.4 `DAYBREAK_DISABLE_RUNS` kill switch and global/per-client limits.
+- [x] 3.5 Lazy timeout rule on read.
 - [ ] 3.6 Deploy and run a real template end to end on production (use a temporary hand-made workflow via `curl` if templates are not seeded yet).
 
 Exit criteria: a run created by `curl` on production reaches `succeeded`, every node has input/output, the brief has segments with valid sources, and token counts are stored.
