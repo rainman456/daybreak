@@ -7,4 +7,5 @@ export default async (_req: Request): Promise<Response> => {
 
 export const config = {
   path: ["/api/health", "/healthz"],
+  method: "GET",
 };
