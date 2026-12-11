@@ -84,13 +84,15 @@ test("returns 404 for an unknown workflow", async () => {
   expect(response.status).toBe(404);
 });
 
-test("returns 503 when runs are disabled", async () => {
-  const { fake, deps } = setup({ runsDisabled: true });
+test("returns 503 when runs are disabled, without creating or triggering a run", async () => {
+  const { fake, deps, triggered } = setup({ runsDisabled: true });
   fake.workflows.push(makeWorkflowRow());
 
   const response = await postRun(deps, { workflowId: fake.workflows[0].id });
   expect(response.status).toBe(503);
   expect(((await response.json()) as ErrorResponse).error.code).toBe("RUNS_DISABLED");
+  expect(fake.runs).toHaveLength(0);
+  expect(triggered).toHaveLength(0);
 });
 
 test("applies input overrides and rejects overrides that break validation", async () => {
