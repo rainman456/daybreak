@@ -6,6 +6,5 @@ export default async (_req: Request): Promise<Response> => {
 };
 
 export const config = {
-  path: "/api/health",
-  method: "GET",
-} as const;
+  path: ["/api/health", "/healthz"],
+};
