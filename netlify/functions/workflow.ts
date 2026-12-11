@@ -1,0 +1,13 @@
+import { defaultApiDeps } from "./lib/api/deps";
+import type { FunctionContext } from "./lib/api/types";
+import { createWorkflowHandler } from "./lib/api/workflow";
+
+const handler = createWorkflowHandler(defaultApiDeps());
+
+export default (req: Request, context: FunctionContext): Promise<Response> =>
+  handler(req, context);
+
+export const config = {
+  path: "/api/workflows/:id",
+  method: ["GET", "PUT"],
+};
