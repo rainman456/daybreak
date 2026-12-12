@@ -1,5 +1,6 @@
 const EDIT_TOKENS_KEY = 'daybreak:editTokens:v1';
 const OWNED_WORKFLOWS_KEY = 'daybreak:ownedWorkflowIds:v1';
+const SHARE_WEBHOOK_KEY = 'daybreak:shareWebhookUrl:v1';
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -81,4 +82,13 @@ export function removeOwnedWorkflowIds(idsToRemove: string[]): void {
   if (changed) {
     writeJson(EDIT_TOKENS_KEY, tokens);
   }
+}
+
+export function getShareWebhookUrl(): string {
+  const parsed = readJson<unknown>(SHARE_WEBHOOK_KEY, '');
+  return typeof parsed === 'string' ? parsed : '';
+}
+
+export function setShareWebhookUrl(url: string): void {
+  writeJson(SHARE_WEBHOOK_KEY, url);
 }

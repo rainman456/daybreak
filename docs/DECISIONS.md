@@ -71,3 +71,7 @@ Note: for the missing/wrong token the function logs show `Response with status 4
 ## Phase 6 notes (2026-12-12)
 
 - **D17 - extended thinking is disabled for model calls.** The default model thinks before answering, and on longer extraction prompts the thinking block consumed the entire `max_tokens` budget, so the response contained no text block and the node failed with `MODEL_EMPTY_OUTPUT` (confirmed on production: `stop=max_tokens blocks=thinking out=400`). `createAnthropicModelClient` now sends `thinking: { type: "disabled" }` so the node's budget produces text. The rest of the call shape matches `SPEC-GRAPH-ENGINE.md` §5.2.
+
+## Slack/Discord sharing (2026-12-12, post-freeze scope override)
+
+- **D18 - webhook sharing prototype added by explicit owner direction.** `PRD.md` §6 lists Slack integrations as a non-goal and `AGENTS.md` rule 9 says non-goals stay non-goals; the owner explicitly overrode this to make the submission stand out. Scope kept minimal: a "Send to Slack or Discord" box on every finished brief posts through `POST /api/share/webhook`, which only relays to `hooks.slack.com` or Discord `api/webhooks` URLs (host allowlist, 10 s timeout) and never logs the URL. The visitor's webhook URL is stored only in browser storage (`daybreak:shareWebhookUrl:v1`), never in the database. No per-client rate limit on the relay in this prototype.

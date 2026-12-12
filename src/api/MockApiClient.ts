@@ -331,4 +331,22 @@ export class MockApiClient implements ApiClient {
     }
     throw new ApiClientError(404, 'NOT_FOUND', `Run "${id}" not found.`);
   }
+
+  async shareViaWebhook(input: { webhookUrl: string; text: string }): Promise<void> {
+    await simulateLatency();
+    if (!/^https:\/\/(hooks\.slack\.com|(ptb\.|canary\.)?discord(app)?\.com)\//.test(input.webhookUrl)) {
+      throw new ApiClientError(
+        400,
+        'VALIDATION_ERROR',
+        'Only Slack or Discord webhook URLs are supported.',
+      );
+    }
+    if (input.webhookUrl.includes('FAIL')) {
+      throw new ApiClientError(
+        502,
+        'INTERNAL',
+        'The webhook rejected the message. Check the URL and try again.',
+      );
+    }
+  }
 }

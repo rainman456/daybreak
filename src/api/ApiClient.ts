@@ -37,4 +37,5 @@ export interface ApiClient {
   listRuns(workflowId: string, opts?: { limit?: number; seedOnly?: boolean }): Promise<RunSummary[]>;
   createRun(input: { workflowId: string; inputOverrides?: Record<string, string> }): Promise<RunDetail>;
   getRun(id: string): Promise<RunDetail>;
+  shareViaWebhook(input: { webhookUrl: string; text: string }): Promise<void>;
 }

@@ -2,7 +2,7 @@
 
 Daybreak is a hosted work tool for teams: you assemble a small workflow graph of **inputs → AI steps → one brief**, run it with one action, and read a team brief in which **every line is traceable** to the nodes that produced it. Workflows, runs and per-node inputs and outputs are stored, so any brief can be reopened, audited and re-run.
 
-A visitor can open a template, inspect its graph and prompts, override input text for a single run, and read the brief with per-segment provenance (which nodes a segment cites, and their full ancestor chain with input/output text). Editing a workflow returns an edit token so only its owner can change it, while anyone with the link can view and run it.
+A visitor can open a template, inspect its graph and prompts, override input text for a single run, and read the brief with per-segment provenance (which nodes a segment cites, and their full ancestor chain with input/output text). Any finished brief can be forwarded to a Slack or Discord channel through an incoming webhook. Editing a workflow returns an edit token so only its owner can change it, while anyone with the link can view and run it.
 
 ## Netlify primitives
 
@@ -13,7 +13,7 @@ A visitor can open a template, inspect its graph and prompts, override input tex
 
 - `src/` - Vite + React + `@xyflow/react` single-page app. It talks only to `/api/*` through the typed `ApiClient` (`HttpApiClient`, or `MockApiClient` when `VITE_USE_MOCK=true`). Routes: `/` (workflow list), `/w/:workflowId` (editor and runner), `/r/:runId` (run detail).
 - `shared/` - pure TypeScript used by both the frontend and the functions: graph schema and validation, limits, graph utilities, the execution engine (`shared/engine/`), and the three template definitions (`shared/templates/`).
-- `netlify/functions/` - the HTTP API (`/api/workflows`, `/api/workflows/:id`, `/api/workflows/:id/runs`, `/api/runs`, `/api/runs/:id`, `/api/admin/seed`, `/api/health`) plus the background executor at `/api/internal/execute-run`, triggered by `POST /api/runs` with an internal token.
+- `netlify/functions/` - the HTTP API (`/api/workflows`, `/api/workflows/:id`, `/api/workflows/:id/runs`, `/api/runs`, `/api/runs/:id`, `/api/share/webhook`, `/api/admin/seed`, `/api/health`) plus the background executor at `/api/internal/execute-run`, triggered by `POST /api/runs` with an internal token.
 - A run is created `queued`, executed asynchronously, and the client polls `GET /api/runs/:id` every 1500 ms (stopping after 180 s).
 
 `docs/` holds the specs, the plan (`docs/PLAN.md`) and the decisions log (`docs/DECISIONS.md`).

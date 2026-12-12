@@ -262,4 +262,11 @@ export class HttpApiClient implements ApiClient {
     });
     return expectObjectField<RunDetail>(data, 'run', status);
   }
+
+  async shareViaWebhook(input: { webhookUrl: string; text: string }): Promise<void> {
+    await this.request('/api/share/webhook', {
+      method: 'POST',
+      body: input,
+    });
+  }
 }

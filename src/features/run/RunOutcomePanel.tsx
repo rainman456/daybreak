@@ -6,6 +6,7 @@ import { NODE_TYPE_META } from '../graph/nodeMeta';
 import { NodeRunStatusIcon } from './NodeRunSection';
 import { NODE_RUN_STATUS_META } from './runStatusMeta';
 import { SeedRunFallback } from './SeedRunFallback';
+import { ShareToSlackBox } from './ShareToSlackBox';
 
 interface RunOutcomePanelProps {
   run: RunDetail;
@@ -274,6 +275,7 @@ export function RunOutcomePanel({
                     );
                   })}
                 </ul>
+                {segments.length > 0 && <ShareToSlackBox run={run} />}
               </div>
 
               {selectedSegment && (

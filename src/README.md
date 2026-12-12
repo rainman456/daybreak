@@ -22,6 +22,7 @@ React + TypeScript + Vite frontend for **Daybreak**. All network access goes thr
 | `listRuns(workflowId, opts?)` | `GET /api/workflows/:id/runs?limit=20&seed=false` | `{ runs: RunSummary[] }` |
 | `createRun(input)` | `POST /api/runs` with `{ workflowId, inputOverrides? }` | `201` `{ run: RunDetail }` |
 | `getRun(id)` | `GET /api/runs/:id` | `{ run: RunDetail }` |
+| `shareViaWebhook(input)` | `POST /api/share/webhook` with `{ webhookUrl, text }` | `{ ok: true }` (Slack/Discord incoming webhooks only) |
 
 Errors are parsed from `{ error: { code, message, details?, retryAfterSeconds? } }` and thrown as `ApiClientError(status, code, message, { details, retryAfterSeconds })`. For `429` responses, if `error.retryAfterSeconds` is omitted, `HttpApiClient` also reads the `Retry-After` HTTP header (delta-seconds and HTTP-date formats). Failed `fetch` calls throw `ApiClientError(0, 'NETWORK_ERROR', ...)`.
 
