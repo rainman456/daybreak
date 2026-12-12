@@ -43,3 +43,9 @@ test("throws MODEL_EMPTY_OUTPUT for empty text", () => {
     toModelResponse({ content: [{ type: "text", text: "   " }], usage: { input_tokens: 1, output_tokens: 0 } }),
   ).toThrow(expect.objectContaining({ code: "MODEL_EMPTY_OUTPUT", retryable: false }));
 });
+
+test("throws MODEL_EMPTY_OUTPUT when thinking consumed the whole budget", () => {
+  expect(() =>
+    toModelResponse({ content: [{ type: "thinking" }], usage: { input_tokens: 1, output_tokens: 400 } }),
+  ).toThrow(expect.objectContaining({ code: "MODEL_EMPTY_OUTPUT", retryable: false }));
+});

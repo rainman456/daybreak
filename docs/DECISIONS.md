@@ -67,3 +67,7 @@ Note: for the missing/wrong token the function logs show `Response with status 4
 ## Phase 5 notes (2026-12-12)
 
 - **D16 - seed runs execute through the background executor.** `POST /api/admin/seed` creates the seed run rows (is_seed = true) and triggers `/api/internal/execute-run` the same way `POST /api/runs` does, instead of awaiting `executeRun` inline: three template runs would exceed the synchronous function timeout. The response therefore returns run ids while the runs finish asynchronously. `refreshRuns` adds new seed runs without deleting the old ones; the newest run wins in `?seed=true&limit=1`.
+
+## Phase 6 notes (2026-12-12)
+
+- **D17 - extended thinking is disabled for model calls.** The default model thinks before answering, and on longer extraction prompts the thinking block consumed the entire `max_tokens` budget, so the response contained no text block and the node failed with `MODEL_EMPTY_OUTPUT` (confirmed on production: `stop=max_tokens blocks=thinking out=400`). `createAnthropicModelClient` now sends `thinking: { type: "disabled" }` so the node's budget produces text. The rest of the call shape matches `SPEC-GRAPH-ENGINE.md` §5.2.
