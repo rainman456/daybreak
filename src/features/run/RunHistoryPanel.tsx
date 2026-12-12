@@ -127,7 +127,7 @@ export function RunHistoryPanel({ state, onRefresh, onClose }: RunHistoryPanelPr
                       </span>
                       {run.isSeed && (
                         <span className="shrink-0 text-harbor-muted whitespace-nowrap">
-                          · Sample
+                          · Saved
                         </span>
                       )}
                     </div>

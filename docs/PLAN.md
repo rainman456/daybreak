@@ -74,11 +74,11 @@ Exit criteria: a run created by `curl` on production reaches `succeeded`, every 
 
 ## Phase 4 — Frontend integration (Sat Dec 12) [merge of tracks]
 
-- [ ] 4.1 Copy the AI Studio frontend into `src/`; remove any Gemini SDK usage, API keys or direct model calls.
-- [ ] 4.2 Replace local type copies with imports from `shared/`.
-- [ ] 4.3 Implement `HttpApiClient` against `SPEC-API.md`; keep `MockApiClient` behind `VITE_USE_MOCK`.
-- [ ] 4.4 Wire validation to `validateGraph`, run polling per the contract, edit-token storage in browser storage, "my workflows" list.
-- [ ] 4.5 Verify all states: loading, empty, error, rate-limited, partial failure, degraded provenance, saved demo run fallback.
+- [x] 4.1 Copy the AI Studio frontend into `src/`; remove any Gemini SDK usage, API keys or direct model calls.
+- [x] 4.2 Replace local type copies with imports from `shared/`.
+- [x] 4.3 Implement `HttpApiClient` against `SPEC-API.md`; keep `MockApiClient` behind `VITE_USE_MOCK`.
+- [x] 4.4 Wire validation to `validateGraph`, run polling per the contract, edit-token storage in browser storage, "my workflows" list.
+- [x] 4.5 Verify all states: loading, empty, error, rate-limited, partial failure, degraded provenance, saved demo run fallback.
 
 Exit criteria: the full flow works on a Netlify deploy preview or production using real data, with no console errors in the happy path.
 

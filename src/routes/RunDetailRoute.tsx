@@ -156,7 +156,7 @@ export function RunDetailRoute() {
                   </span>
                   {run.isSeed && (
                     <span className="text-xs text-harbor-muted whitespace-nowrap">
-                      · Sample run
+                      · Saved demo run
                     </span>
                   )}
                 </div>
