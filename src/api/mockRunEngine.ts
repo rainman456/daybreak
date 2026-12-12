@@ -184,10 +184,7 @@ export function createSimulatedRunRecord(input: {
   triggers: RunTriggers;
 }): SimulatedRunRecord {
   const ordered = getTopologicalOrder(input.graph.nodes, input.graph.edges);
-  const levels = computeDependencyLevels(
-    input.graph.nodes.map((node) => node.id),
-    input.graph.edges,
-  );
+  const levels = computeDependencyLevels(input.graph);
   const maxLevel = levels.size > 0 ? Math.max(...levels.values()) : 0;
   const levelCount = maxLevel + 1;
   // Keeps active execution inside the 6–10 second target range across typical graph depths.
@@ -208,7 +205,7 @@ export function createSimulatedRunRecord(input: {
   };
 
   for (const node of ordered) {
-    const upstreamIds = getUpstreamIds(input.graph.edges, node.id);
+    const upstreamIds = getUpstreamIds(input.graph, node.id);
 
     if (node.type === 'input') {
       computedInputs.set(node.id, null);
@@ -300,7 +297,7 @@ export function materializeSimulatedRun(record: SimulatedRunRecord, nowMs: numbe
   let latestFinishedMs = activeStartMs;
 
   const nodeRuns: NodeRun[] = record.graph.nodes.map((node) => {
-    const upstreamNodeIds = getUpstreamIds(record.graph.edges, node.id);
+    const upstreamNodeIds = getUpstreamIds(record.graph, node.id);
     const level = record.levels.get(node.id) ?? 0;
     const nodeStartMs = activeStartMs + level * levelMs;
     const nodeEndMs = nodeStartMs + levelMs;

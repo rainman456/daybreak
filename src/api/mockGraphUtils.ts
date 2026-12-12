@@ -1,4 +1,5 @@
 import type { Graph, GraphEdge, GraphNode, Position } from '../types';
+import { topoLevels, upstreamOf } from '../graph';
 
 const START_X = 64;
 const COLUMN_GAP = 300;
@@ -11,75 +12,25 @@ export type NodeDraft =
   | { id: string; type: 'join'; data: { label: string } }
   | { id: string; type: 'brief'; data: { label: string; prompt: string; maxTokens?: number } };
 
-export function getUpstreamIds(edges: GraphEdge[], nodeId: string): string[] {
-  return edges.filter((edge) => edge.target === nodeId).map((edge) => edge.source);
+function asGraph(nodes: GraphNode[], edges: GraphEdge[]): Graph {
+  return { version: 1, nodes, edges };
+}
+
+export function getUpstreamIds(graph: Graph, nodeId: string): string[] {
+  return upstreamOf(graph, nodeId);
 }
 
 /**
- * Computes longest-path dependency level per node using Kahn's algorithm.
- * Nodes with no incoming edges sit at level 0. Any nodes caught in a cycle
- * receive a deterministic fallback level so layout and simulation never hang.
+ * Maps each node id to its longest-path dependency level using the shared
+ * topological layering from `shared/graph.utils`.
  */
-export function computeDependencyLevels(
-  nodeIds: string[],
-  edges: GraphEdge[],
-): Map<string, number> {
-  const idSet = new Set(nodeIds);
-  const inDegree = new Map<string, number>();
-  const outgoing = new Map<string, string[]>();
+export function computeDependencyLevels(graph: Graph): Map<string, number> {
   const levels = new Map<string, number>();
-
-  for (const id of nodeIds) {
-    inDegree.set(id, 0);
-    outgoing.set(id, []);
-    levels.set(id, 0);
-  }
-
-  for (const edge of edges) {
-    if (!idSet.has(edge.source) || !idSet.has(edge.target)) {
-      continue;
+  topoLevels(graph).forEach((ids, level) => {
+    for (const id of ids) {
+      levels.set(id, level);
     }
-    outgoing.get(edge.source)!.push(edge.target);
-    inDegree.set(edge.target, (inDegree.get(edge.target) ?? 0) + 1);
-  }
-
-  const queue: string[] = [];
-  for (const id of nodeIds) {
-    if ((inDegree.get(id) ?? 0) === 0) {
-      queue.push(id);
-    }
-  }
-
-  const visited = new Set<string>();
-  let cursor = 0;
-
-  while (cursor < queue.length) {
-    const current = queue[cursor++];
-    visited.add(current);
-    const currentLevel = levels.get(current) ?? 0;
-
-    for (const next of outgoing.get(current) ?? []) {
-      const candidate = currentLevel + 1;
-      if (candidate > (levels.get(next) ?? 0)) {
-        levels.set(next, candidate);
-      }
-      const remaining = (inDegree.get(next) ?? 1) - 1;
-      inDegree.set(next, remaining);
-      if (remaining === 0) {
-        queue.push(next);
-      }
-    }
-  }
-
-  if (visited.size < nodeIds.length) {
-    const maxResolved = Math.max(0, ...levels.values());
-    for (const id of nodeIds) {
-      if (!visited.has(id)) {
-        levels.set(id, maxResolved + 1);
-      }
-    }
-  }
-
+  });
   return levels;
 }
 
@@ -88,10 +39,11 @@ export function computeDependencyLevels(
  * within each column while preserving declaration order inside a level.
  */
 export function layoutGraphByLevel(nodes: NodeDraft[], edges: GraphEdge[]): Graph {
-  const levels = computeDependencyLevels(
-    nodes.map((node) => node.id),
+  const draftGraph = asGraph(
+    nodes.map((node) => ({ ...node, position: { x: 0, y: 0 } })),
     edges,
   );
+  const levels = computeDependencyLevels(draftGraph);
 
   const columns = new Map<number, string[]>();
   for (const node of nodes) {
@@ -116,7 +68,7 @@ export function layoutGraphByLevel(nodes: NodeDraft[], edges: GraphEdge[]): Grap
   const positionedNodes: GraphNode[] = nodes.map((node) => ({
     ...node,
     position: positions.get(node.id) ?? { x: START_X, y: CENTER_Y },
-  })) as GraphNode[];
+  }));
 
   return {
     version: 1,
@@ -126,18 +78,11 @@ export function layoutGraphByLevel(nodes: NodeDraft[], edges: GraphEdge[]): Grap
 }
 
 export function getTopologicalOrder(nodes: GraphNode[], edges: GraphEdge[]): GraphNode[] {
-  const levels = computeDependencyLevels(
-    nodes.map((node) => node.id),
-    edges,
-  );
-  const indexById = new Map(nodes.map((node, index) => [node.id, index]));
-  return [...nodes].sort((a, b) => {
-    const levelDiff = (levels.get(a.id) ?? 0) - (levels.get(b.id) ?? 0);
-    if (levelDiff !== 0) {
-      return levelDiff;
-    }
-    return (indexById.get(a.id) ?? 0) - (indexById.get(b.id) ?? 0);
-  });
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  return topoLevels(asGraph(nodes, edges))
+    .flat()
+    .map((id) => byId.get(id))
+    .filter((node): node is GraphNode => node !== undefined);
 }
 
 export function getDescendants(edges: GraphEdge[], startNodeId: string): Set<string> {

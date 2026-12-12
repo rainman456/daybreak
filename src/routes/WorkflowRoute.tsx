@@ -32,6 +32,7 @@ import { RunOutcomePanel } from '../features/run/RunOutcomePanel';
 import { RunSummaryBar } from '../features/run/RunSummaryBar';
 import { useRunProvenance } from '../features/run/useRunProvenance';
 import { useWorkflowRunner } from '../features/run/useWorkflowRunner';
+import { applyInputOverrides } from '../graph';
 import {
   addOwnedWorkflowId,
   getEditToken,
@@ -87,21 +88,6 @@ function serializeWorkflowContent(workflow: Workflow): string {
     description: workflow.description,
     graph: workflow.graph,
   });
-}
-
-function applyInputOverrides(graph: Graph, overrides: Record<string, string>): Graph {
-  const keys = Object.keys(overrides);
-  if (keys.length === 0) {
-    return graph;
-  }
-  return {
-    ...graph,
-    nodes: graph.nodes.map((node) =>
-      node.type === 'input' && Object.hasOwn(overrides, node.id)
-        ? { ...node, data: { ...node.data, text: overrides[node.id] } }
-        : node,
-    ),
-  };
 }
 
 interface WorkflowRouteProps {

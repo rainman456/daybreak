@@ -36,7 +36,9 @@ export function extractServerValidationIssues(error: unknown): ValidationIssue[]
     const record = item as Record<string, unknown>;
     if (typeof record.code !== 'string' || typeof record.message !== 'string') continue;
     const issue: ValidationIssue = {
-      code: record.code,
+      // The API returns details produced by shared/graph.validate, so the code
+      // is one of the shared ValidationCode values; the payload itself is untrusted.
+      code: record.code as ValidationIssue['code'],
       message: record.message,
     };
     if (typeof record.nodeId === 'string') {
