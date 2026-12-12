@@ -214,3 +214,35 @@ test("reads a run back with no-store, and 404s for unknown or malformed ids", as
   });
   expect(malformed.status).toBe(404);
 });
+
+test("run detail keeps the graph snapshot after the workflow is edited", async () => {
+  const { fake, deps } = setup();
+  const workflow = makeWorkflowRow();
+  fake.workflows.push(workflow);
+
+  const created = (await (
+    await postRun(deps, { workflowId: workflow.id })
+  ).json()) as RunResponse;
+  const snapshot = created.run.graph;
+
+  fake.workflows[0].graph = {
+    version: 1,
+    nodes: [
+      {
+        id: "in1",
+        type: "input",
+        position: { x: 0, y: 0 },
+        data: { label: "Edited input", text: "changed later" },
+      },
+    ],
+    edges: [],
+  };
+
+  const read = await createRunHandler(deps)(
+    new Request(`http://localhost/api/runs/${created.run.id}`),
+    { params: { id: created.run.id }, ip: IP },
+  );
+  const body = (await read.json()) as RunResponse;
+  expect(body.run.graph).toEqual(snapshot);
+  expect(body.run.graph.nodes.map((node) => node.id)).toEqual(["in1", "ai1", "brief1"]);
+});

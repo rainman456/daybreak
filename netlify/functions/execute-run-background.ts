@@ -23,24 +23,28 @@ export default async (req: Request): Promise<Response> => {
     return apiError(400, "VALIDATION_ERROR", "Request body is invalid.");
   }
 
-  const db = getDaybreakDb();
-  const run = await db.getRunDetail(parsed.data.runId);
-  if (!run) return apiError(404, "NOT_FOUND", "Run not found.");
+  try {
+    const db = getDaybreakDb();
+    const run = await db.getRunDetail(parsed.data.runId);
+    if (!run) return apiError(404, "NOT_FOUND", "Run not found.");
 
-  const modelId = process.env.DAYBREAK_MODEL ?? DEFAULT_MODEL;
-  const store = withRunLogging(createDatabaseRunStore(db, { model: modelId }));
-  const result = await executeRun(
-    { id: run.id, graphSnapshot: run.graphSnapshot },
-    { model: createAnthropicModelClient(undefined, modelId), store, clock: systemClock },
-  );
+    const modelId = process.env.DAYBREAK_MODEL ?? DEFAULT_MODEL;
+    const store = withRunLogging(createDatabaseRunStore(db, { model: modelId }));
+    const result = await executeRun(
+      { id: run.id, graphSnapshot: run.graphSnapshot },
+      { model: createAnthropicModelClient(undefined, modelId), store, clock: systemClock },
+    );
 
-  logEvent("run_executed", {
-    runId: run.id,
-    status: result.status ?? undefined,
-    inputTokens: result.inputTokens,
-    outputTokens: result.outputTokens,
-    errorCode: result.errorCode ?? undefined,
-  });
+    logEvent("run_executed", {
+      runId: run.id,
+      status: result.status ?? undefined,
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens,
+      errorCode: result.errorCode ?? undefined,
+    });
+  } catch {
+    logEvent("run_executed", { runId: parsed.data.runId, status: "failed", errorCode: "INTERNAL" });
+  }
 
   return new Response(null, { status: 202 });
 };

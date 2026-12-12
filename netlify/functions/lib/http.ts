@@ -40,6 +40,22 @@ export function notFound(): Response {
   return apiError(404, "NOT_FOUND", "Not found.");
 }
 
+export function internalError(): Response {
+  return apiError(500, "INTERNAL", "Something went wrong.");
+}
+
+/**
+ * Guarantees the one error envelope for every API error: unexpected throws
+ * become a generic 500 without stack traces, SQL or environment values.
+ */
+export async function withErrorEnvelope(handler: () => Promise<Response>): Promise<Response> {
+  try {
+    return await handler();
+  } catch {
+    return internalError();
+  }
+}
+
 export type BodyResult<T> = { ok: true; data: T } | { ok: false; response: Response };
 
 export async function readJsonBody<T>(req: Request, schema: z.ZodType<T>): Promise<BodyResult<T>> {

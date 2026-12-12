@@ -93,9 +93,9 @@ Exit criteria: all three templates open and display a saved run immediately; fal
 
 ## Phase 6 — Hardening, README, verification (Sun Dec 13, freeze at end of day)
 
-- [ ] 6.1 Security review against `SPEC-ARCHITECTURE.md` §7 (tokens, escaping, rendering, logging).
+- [x] 6.1 Security review against `SPEC-ARCHITECTURE.md` §7 (tokens, escaping, rendering, logging).
 - [ ] 6.2 Run the full checklist in `docs/TESTING-AND-SUBMISSION.md` §2 on production.
-- [ ] 6.3 `README.md`: what it is, how it uses AI Gateway and Database, how to run locally, architecture summary, link to this plan.
+- [x] 6.3 `README.md`: what it is, how it uses AI Gateway and Database, how to run locally, architecture summary, link to this plan.
 - [ ] 6.4 Final production deploy from the main branch.
 
 Exit criteria: every item in `TESTING-AND-SUBMISSION.md` §2 is ticked.

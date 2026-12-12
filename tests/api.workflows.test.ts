@@ -87,6 +87,22 @@ test("rejects an invalid graph with validation details", async () => {
   expect(Array.isArray(body.error.details)).toBe(true);
 });
 
+test("rejects an oversized request body", async () => {
+  const { deps } = setup();
+  const response = await createWorkflowsHandler(deps)(
+    request("POST", "http://localhost/api/workflows", {
+      name: "Huge",
+      graph: minimalGraph(),
+      padding: "a".repeat(110 * 1024),
+    }),
+    context(),
+  );
+
+  expect(response.status).toBe(400);
+  const body = (await response.json()) as ErrorResponse;
+  expect(body.error.code).toBe("VALIDATION_ERROR");
+});
+
 test("rate limits workflow creation per client", async () => {
   const { deps } = setup();
   for (let i = 0; i < 10; i += 1) await createOne(deps);
