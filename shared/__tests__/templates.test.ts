@@ -7,11 +7,12 @@ const expectedBriefUpstreams: Record<string, string[]> = {
   "standup-digest": ["ai_blockers", "ai_wins"],
   "inbox-triage": ["ai_classify", "ai_drafts"],
   "meeting-actions": ["ai_decisions", "ai_followup", "ai_tasks"],
+  "year-in-review": ["ai_highlights", "ai_themes"],
 };
 
-test("there are three templates with unique slugs", () => {
-  expect(templates).toHaveLength(3);
-  expect(new Set(templates.map((template) => template.slug)).size).toBe(3);
+test("there are four templates with unique slugs", () => {
+  expect(templates).toHaveLength(4);
+  expect(new Set(templates.map((template) => template.slug)).size).toBe(4);
 });
 
 for (const template of templates) {

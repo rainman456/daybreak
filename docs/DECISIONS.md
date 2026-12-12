@@ -75,3 +75,7 @@ Note: for the missing/wrong token the function logs show `Response with status 4
 ## Slack/Discord sharing (2026-12-12, post-freeze scope override)
 
 - **D18 - webhook sharing prototype added by explicit owner direction.** `PRD.md` §6 lists Slack integrations as a non-goal and `AGENTS.md` rule 9 says non-goals stay non-goals; the owner explicitly overrode this to make the submission stand out. Scope kept minimal: a "Send to Slack or Discord" box on every finished brief posts through `POST /api/share/webhook`, which only relays to `hooks.slack.com` or Discord `api/webhooks` URLs (host allowlist, 10 s timeout) and never logs the URL. The visitor's webhook URL is stored only in browser storage (`daybreak:shareWebhookUrl:v1`), never in the database. No per-client rate limit on the relay in this prototype.
+
+## Year in review template (2026-12-12, owner-directed)
+
+- **D19 - fourth template added.** `SPEC-TEMPLATES.md` defines exactly three templates; the owner asked for a "Year in review" template. It follows the same rules (validates with zero issues, one brief, <= 8 nodes, brief cites only direct upstreams) and lives in `shared/templates/year-in-review.ts`. The templates test now expects four. The frontend mock fixtures still contain three templates; `VITE_USE_MOCK` previews will not show the fourth until someone adds it there.

@@ -2,6 +2,7 @@ import type { Graph } from "../graph.schema";
 import { standupDigest } from "./standup-digest";
 import { inboxTriage } from "./inbox-triage";
 import { meetingActions } from "./meeting-actions";
+import { yearInReview } from "./year-in-review";
 
 export interface TemplateDefinition {
   slug: string;
@@ -31,5 +32,12 @@ export const templates: TemplateDefinition[] = [
     description:
       "Extract decisions and action items from a meeting transcript and draft the follow-up message.",
     graph: meetingActions,
+  },
+  {
+    slug: "year-in-review",
+    name: "Year in review",
+    description:
+      "Turn the year's shipped work, reading and lessons into a cited retrospective brief.",
+    graph: yearInReview,
   },
 ];

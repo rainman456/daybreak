@@ -55,7 +55,7 @@ test("rejects an invalid body", async () => {
   expect((await call({ templates: true })).status).toBe(400);
 });
 
-test("upserts the three templates by slug idempotently", async () => {
+test("upserts every template by slug idempotently", async () => {
   const { fake, call } = setup();
 
   const first = (await (await call({ templates: true, runs: false })).json()) as SeedResponse;
@@ -63,7 +63,7 @@ test("upserts the three templates by slug idempotently", async () => {
 
   expect(first.upsertedSlugs).toEqual(templates.map((template) => template.slug));
   expect(second.upsertedSlugs).toEqual(first.upsertedSlugs);
-  expect(fake.workflows).toHaveLength(3);
+  expect(fake.workflows).toHaveLength(templates.length);
   expect(fake.workflows.every((row) => row.isTemplate)).toBe(true);
   expect(new Set(fake.workflows.map((row) => row.slug))).toEqual(
     new Set(templates.map((template) => template.slug)),
@@ -74,8 +74,8 @@ test("creates seed runs through the executor and is idempotent without refreshRu
   const { fake, triggered, call } = setup();
 
   const first = (await (await call({ templates: true, runs: true })).json()) as SeedResponse;
-  expect(first.seedRunIds).toHaveLength(3);
-  expect(triggered).toHaveLength(3);
+  expect(first.seedRunIds).toHaveLength(templates.length);
+  expect(triggered).toHaveLength(templates.length);
   expect(fake.runs.every((run) => run.isSeed)).toBe(true);
   expect(fake.runs.every((run) => run.status === "queued")).toBe(true);
   for (const run of fake.runs) {
@@ -87,8 +87,8 @@ test("creates seed runs through the executor and is idempotent without refreshRu
 
   const second = (await (await call({ templates: true, runs: true })).json()) as SeedResponse;
   expect(second.seedRunIds).toHaveLength(0);
-  expect(triggered).toHaveLength(3);
-  expect(fake.runs).toHaveLength(3);
+  expect(triggered).toHaveLength(templates.length);
+  expect(fake.runs).toHaveLength(templates.length);
 });
 
 test("refreshRuns creates a new seed run for each template", async () => {
@@ -96,8 +96,8 @@ test("refreshRuns creates a new seed run for each template", async () => {
   await call({ templates: true, runs: true });
   const refreshed = (await (await call({ templates: true, runs: true, refreshRuns: true })).json()) as SeedResponse;
 
-  expect(refreshed.seedRunIds).toHaveLength(3);
-  expect(fake.runs).toHaveLength(6);
+  expect(refreshed.seedRunIds).toHaveLength(templates.length);
+  expect(fake.runs).toHaveLength(templates.length * 2);
 });
 
 test("seeds runs even when the runs kill switch is on", async () => {
@@ -106,8 +106,8 @@ test("seeds runs even when the runs kill switch is on", async () => {
   const body = (await response.json()) as SeedResponse;
 
   expect(response.status).toBe(200);
-  expect(body.seedRunIds).toHaveLength(3);
-  expect(fake.runs).toHaveLength(3);
+  expect(body.seedRunIds).toHaveLength(templates.length);
+  expect(fake.runs).toHaveLength(templates.length);
 });
 
 test("seed runs are exempt from per-client and global limits", async () => {
@@ -133,5 +133,5 @@ test("seed runs are exempt from per-client and global limits", async () => {
   );
 
   expect(response.status).toBe(200);
-  expect(fake.runs.filter((run) => run.isSeed)).toHaveLength(3);
+  expect(fake.runs.filter((run) => run.isSeed)).toHaveLength(templates.length);
 });
