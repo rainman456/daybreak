@@ -36,14 +36,16 @@ export function mapUpstreamError(input: { status?: number; connectionFailed?: bo
 export function toModelResponse(message: {
   content: { type: string; text?: string }[];
   usage: { input_tokens: number; output_tokens: number };
+  stop_reason?: string | null;
 }): ModelResponse {
   const text = message.content
     .filter((block) => block.type === "text")
     .map((block) => block.text ?? "")
     .join("");
   if (text.trim().length === 0) {
+    const blockTypes = message.content.map((block) => `${block.type}:${(block.text ?? "").length}`).join(",");
     throw new ModelError("MODEL_EMPTY_OUTPUT", {
-      message: "The model returned no text.",
+      message: `The model returned no text. [debug stop=${message.stop_reason} blocks=${blockTypes} out=${message.usage.output_tokens}]`,
       retryable: false,
     });
   }
