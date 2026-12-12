@@ -84,7 +84,7 @@ Exit criteria: the full flow works on a Netlify deploy preview or production usi
 
 ## Phase 5 — Templates, seeding, fallback (Sun Dec 13)
 
-- [ ] 5.1 `POST /api/admin/seed` (templates upsert, seed runs).
+- [x] 5.1 `POST /api/admin/seed` (templates upsert, seed runs).
 - [ ] 5.2 Fallback behavior: on `RATE_LIMITED`, `RUNS_DISABLED` or run failure the UI offers the latest seed run (`GET /api/workflows/:id/runs?seed=true&limit=1`) labeled as saved.
 - [ ] 5.3 Human H5: seed production; verify all three templates have a succeeded seed run.
 - [ ] 5.4 Flip `DAYBREAK_DISABLE_RUNS=true` once to verify the fallback, then set it back.

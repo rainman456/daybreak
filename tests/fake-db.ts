@@ -122,12 +122,35 @@ export function createFakeDb(options: { now: () => Date }): FakeDb {
         ),
       );
     },
+    async upsertTemplate(input) {
+      const existing = workflows.find((row) => row.slug === input.slug);
+      if (existing) {
+        existing.name = input.name;
+        existing.description = input.description;
+        existing.graph = input.graph;
+        existing.isTemplate = true;
+        existing.updatedAt = nowIso();
+        return existing;
+      }
+      const row = makeWorkflowRow({
+        id: nextId(),
+        slug: input.slug,
+        name: input.name,
+        description: input.description,
+        graph: input.graph,
+        isTemplate: true,
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+      });
+      workflows.push(row);
+      return row;
+    },
     async createRun(input: CreateRunInput) {
       const run: RunDetailRow = {
         id: nextId(),
         workflowId: input.workflowId,
         status: "queued",
-        isSeed: false,
+        isSeed: input.isSeed ?? false,
         graphSnapshot: input.graphSnapshot,
         clientHash: input.clientHash,
         errorCode: null,
@@ -162,6 +185,9 @@ export function createFakeDb(options: { now: () => Date }): FakeDb {
       return windowOf(
         runs.filter((row) => row.clientHash === clientHash && !row.isSeed && row.createdAt > since),
       );
+    },
+    async hasSeedRun(workflowId) {
+      return runs.some((row) => row.workflowId === workflowId && row.isSeed);
     },
     async countInFlightRuns(since) {
       return runs.filter(

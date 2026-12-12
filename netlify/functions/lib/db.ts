@@ -95,7 +95,15 @@ export interface CreateRunInput {
   workflowId: string;
   graphSnapshot: Graph;
   clientHash: string | null;
+  isSeed?: boolean;
   nodeRuns: { nodeId: string; nodeType: NodeType; label: string; upstreamNodeIds: string[] }[];
+}
+
+export interface UpsertTemplateInput {
+  slug: string;
+  name: string;
+  description: string;
+  graph: Graph;
 }
 
 export interface DaybreakDb {
@@ -115,8 +123,10 @@ export interface DaybreakDb {
     description?: string;
     graph?: Graph;
   }): Promise<WorkflowRow | null>;
+  upsertTemplate(input: UpsertTemplateInput): Promise<WorkflowRow>;
   countRecentWorkflowCreates(clientHash: string, since: string): Promise<CountWindow>;
   createRun(input: CreateRunInput): Promise<RunDetailRow>;
+  hasSeedRun(workflowId: string): Promise<boolean>;
   countRecentRuns(clientHash: string, since: string): Promise<CountWindow>;
   countInFlightRuns(since: string): Promise<number>;
   getRunDetail(runId: string): Promise<RunDetailRow | null>;
@@ -305,6 +315,21 @@ export function getDaybreakDb(): DaybreakDb {
       return rows[0] ? mapWorkflow(rows[0]) : null;
     },
 
+    async upsertTemplate({ slug, name, description, graph }) {
+      const rows = await database.sql<WorkflowRecord>`
+        insert into workflows (slug, name, description, graph, is_template)
+        values (${slug}, ${name}, ${description}, ${JSON.stringify(graph)}::jsonb, true)
+        on conflict (slug) do update
+          set name = excluded.name,
+              description = excluded.description,
+              graph = excluded.graph,
+              is_template = true,
+              updated_at = now()
+        returning *
+      `;
+      return mapWorkflow(rows[0]);
+    },
+
     async countRecentWorkflowCreates(clientHash, since) {
       const rows = await database.sql<CountRecord>`
         select count(*)::int as count, min(created_at) as oldest
@@ -314,7 +339,7 @@ export function getDaybreakDb(): DaybreakDb {
       return mapCount(rows[0]);
     },
 
-    async createRun({ workflowId, graphSnapshot, clientHash, nodeRuns }) {
+    async createRun({ workflowId, graphSnapshot, clientHash, isSeed, nodeRuns }) {
       // The Database client exposes a pg-compatible pool; the pg and Neon pool
       // union does not narrow to one client type, hence the structural cast.
       const tx = (await database.pool.connect()) as unknown as {
@@ -324,10 +349,10 @@ export function getDaybreakDb(): DaybreakDb {
       try {
         await tx.query("begin");
         const inserted = await tx.query(
-          `insert into runs (workflow_id, status, graph_snapshot, client_hash)
-           values ($1::uuid, 'queued', $2::jsonb, $3)
+          `insert into runs (workflow_id, status, is_seed, graph_snapshot, client_hash)
+           values ($1::uuid, 'queued', $4, $2::jsonb, $3)
            returning id`,
-          [workflowId, JSON.stringify(graphSnapshot), clientHash],
+          [workflowId, JSON.stringify(graphSnapshot), clientHash, isSeed ?? false],
         );
         const runId = inserted.rows[0]?.id as string;
         for (const node of nodeRuns) {
@@ -356,6 +381,15 @@ export function getDaybreakDb(): DaybreakDb {
         where client_hash = ${clientHash} and is_seed = false and created_at > ${since}::timestamptz
       `;
       return mapCount(rows[0]);
+    },
+
+    async hasSeedRun(workflowId) {
+      const rows = await database.sql<{ has_seed: boolean }>`
+        select exists(
+          select 1 from runs where workflow_id = ${workflowId}::uuid and is_seed = true
+        ) as has_seed
+      `;
+      return rows[0]?.has_seed ?? false;
     },
 
     async countInFlightRuns(since) {
