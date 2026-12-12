@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: "Fraunces", Georgia, Cambria, serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-harbor-ink: #132119;
+  --color-harbor-ink-soft: #3d5246;
+  --color-harbor-muted: #52665a;
+  --color-harbor-accent: #1b633e;
+  --color-harbor-accent-hover: #144d30;
+  --color-harbor-accent-soft: #569172;
+  --color-harbor-edge: #90aa9b;
+  --color-harbor-wash-a: #e2efe5;
+  --color-harbor-wash-b: #edf5ef;
+  --color-harbor-wash-c: #fafaf7;
+  --color-harbor-tint: #eaf2ec;
+  --color-harbor-tint-strong: #dfece2;
+  --color-harbor-hover: #f3f8f4;
+  --color-harbor-border: #cbdbd0;
+  --color-harbor-border-soft: #dbe6de;
+  --color-harbor-rule: #e2ebe5;
+
+  --color-canopy-top: #558666;
+  --color-canopy-bottom: #447355;
+  --color-canopy-deep: #145332;
+  --color-canopy-deep-hover: #0e3f25;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-harbor-ink);
+    background-color: #ffffff;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+.canopy-hero {
+  background: linear-gradient(
+    180deg,
+    var(--color-canopy-top) 0%,
+    var(--color-canopy-bottom) 100%
+  );
+}
+
+.conservatory-canvas {
+  background:
+    radial-gradient(
+      circle at 80% 15%,
+      rgba(255, 255, 255, 0.72) 0%,
+      rgba(237, 245, 239, 0) 56%
+    ),
+    var(--color-harbor-wash-b);
+}
+
+.conservatory-card-shadow {
+  box-shadow: 0 20px 48px rgba(17, 42, 27, 0.14), 0 4px 14px rgba(17, 42, 27, 0.06);
+}
+
+.conservatory-panel-shadow {
+  box-shadow:
+    0 10px 28px rgba(17, 42, 27, 0.07),
+    0 1px 3px rgba(17, 42, 27, 0.04);
+}
+
+.conservatory-node-shadow {
+  box-shadow:
+    0 3px 10px rgba(17, 42, 27, 0.06),
+    0 1px 2px rgba(17, 42, 27, 0.04);
+}
+
+.react-flow__node:focus-visible {
+  outline: 2px solid var(--color-harbor-accent);
+  outline-offset: 3px;
+  border-radius: 0.875rem;
+}
+
+.react-flow__controls {
+  border: 1px solid var(--color-harbor-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 4px 14px rgba(17, 42, 27, 0.08);
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+.react-flow__controls-button {
+  background-color: #ffffff;
+  border-bottom: 1px solid var(--color-harbor-rule);
+  color: var(--color-harbor-ink-soft);
+  width: 34px;
+  height: 34px;
+}
+
+.react-flow__controls-button:hover {
+  background-color: var(--color-harbor-hover);
+  color: var(--color-harbor-ink);
+}
+
+.react-flow__controls-button:focus-visible {
+  outline: 2px solid var(--color-harbor-accent);
+  outline-offset: -2px;
+}
