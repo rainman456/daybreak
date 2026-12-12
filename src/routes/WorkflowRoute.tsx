@@ -26,6 +26,7 @@ import { describeError, extractServerValidationIssues } from '../features/errors
 import { NodeInspector } from '../features/graph/NodeInspector';
 import { WorkflowCanvas } from '../features/graph/WorkflowCanvas';
 import { AppShell } from '../features/layout/AppShell';
+import { OnboardingHint } from '../features/onboarding/OnboardingHint';
 import { RunHistoryPanel, type RunHistoryState } from '../features/run/RunHistoryPanel';
 import { RunInputsPanel } from '../features/run/RunInputsPanel';
 import { RunOutcomePanel } from '../features/run/RunOutcomePanel';
@@ -908,6 +909,8 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
               </div>
             )}
           </div>
+
+          <OnboardingHint />
 
           {saveError && (
             <div

@@ -30,7 +30,7 @@ Errors are parsed from `{ error: { code, message, details?, retryAfterSeconds? }
 
 - **Validation**: `src/validation.ts` re-exports `validateGraph` from `shared/graph.validate.ts`, so the editor, the API and the executor enforce the same rules.
 - **Polling contract**: `useWorkflowRunner` and `useRunDetail` poll `GET /api/runs/:id` every 1500 ms (`POLL_INTERVAL_MS`) and stop after 180 s (`POLL_TIMEOUT_MS`), showing a timeout state that still links to the run.
-- **Browser storage** (convenience only, never a source of truth): edit tokens under `daybreak:editTokens:v1` (`Record<workflowId, editToken>`) and the visitor's own workflow ids under `daybreak:ownedWorkflowIds:v1` (`string[]`), see `src/features/storage/workflowStorage.ts`.
+- **Browser storage** (convenience only, never a source of truth): edit tokens under `daybreak:editTokens:v1` (`Record<workflowId, editToken>`), the visitor's own workflow ids under `daybreak:ownedWorkflowIds:v1` (`string[]`) and the Slack/Discord webhook URL under `daybreak:shareWebhookUrl:v1`, see `src/features/storage/workflowStorage.ts`. The first-visit hint dismissal is `daybreak:onboardingDismissed:v1`.
 - **My workflows**: `WorkflowListRoute` splits the list into templates, the visitor's own workflows (ids from storage) and other shared workflows.
 
 ## Shared code
