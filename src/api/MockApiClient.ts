@@ -114,7 +114,7 @@ export class MockApiClient implements ApiClient {
     if (issues.length > 0) {
       throw new ApiClientError(
         400,
-        'VALIDATION_FAILED',
+        'VALIDATION_ERROR',
         'Workflow failed validation on the server.',
         { details: issues },
       );
@@ -122,7 +122,7 @@ export class MockApiClient implements ApiClient {
     if (triggers.serverValidationNodeId) {
       throw new ApiClientError(
         400,
-        'VALIDATION_FAILED',
+        'VALIDATION_ERROR',
         'Workflow failed validation on the server.',
         {
           details: [
@@ -165,7 +165,7 @@ export class MockApiClient implements ApiClient {
       throw new ApiClientError(404, 'NOT_FOUND', `Workflow "${id}" not found.`);
     }
     if (existing.isTemplate) {
-      throw new ApiClientError(403, 'READ_ONLY', 'Template workflows are read-only.');
+      throw new ApiClientError(403, 'FORBIDDEN', 'Template workflows are read-only.');
     }
     const expectedToken = this.editTokens.get(id);
     if (!expectedToken || expectedToken !== editToken) {
@@ -180,7 +180,7 @@ export class MockApiClient implements ApiClient {
     if (issues.length > 0) {
       throw new ApiClientError(
         400,
-        'VALIDATION_FAILED',
+        'VALIDATION_ERROR',
         'Workflow failed validation on the server.',
         { details: issues },
       );
@@ -188,7 +188,7 @@ export class MockApiClient implements ApiClient {
     if (triggers.serverValidationNodeId) {
       throw new ApiClientError(
         400,
-        'VALIDATION_FAILED',
+        'VALIDATION_ERROR',
         'Workflow failed validation on the server.',
         {
           details: [
@@ -279,7 +279,7 @@ export class MockApiClient implements ApiClient {
     if (triggers.serverValidationNodeId) {
       throw new ApiClientError(
         400,
-        'VALIDATION_FAILED',
+        'VALIDATION_ERROR',
         'Run input failed validation on the server.',
         {
           details: [

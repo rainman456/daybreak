@@ -1,21 +1,22 @@
-import type { Graph, RunDetail, RunSummary, Workflow, WorkflowSummary } from '../types';
+import type {
+  ApiError,
+  ApiErrorCode,
+  Graph,
+  RunDetail,
+  RunSummary,
+  Workflow,
+  WorkflowSummary,
+} from '../types';
 import { ApiClientError, type ApiClient } from './ApiClient';
 
 const DEFAULT_RUN_LIST_LIMIT = 20;
 
-interface ApiErrorBody {
-  error?: {
-    code?: unknown;
-    message?: unknown;
-    details?: unknown;
-    retryAfterSeconds?: unknown;
-  };
-}
-
-function defaultErrorCode(status: number): string {
+function defaultErrorCode(status: number): ApiErrorCode | `HTTP_${number}` {
   switch (status) {
     case 400:
-      return 'BAD_REQUEST';
+      return 'VALIDATION_ERROR';
+    case 401:
+      return 'UNAUTHORIZED';
     case 403:
       return 'FORBIDDEN';
     case 404:
@@ -24,6 +25,8 @@ function defaultErrorCode(status: number): string {
       return 'RATE_LIMITED';
     case 503:
       return 'RUNS_DISABLED';
+    case 500:
+      return 'INTERNAL';
     default:
       return `HTTP_${status}`;
   }
@@ -67,7 +70,7 @@ async function readJsonSafely(response: Response): Promise<{ ok: true; data: unk
 function buildHttpError(response: Response, body: unknown): ApiClientError {
   const errorPayload =
     body && typeof body === 'object' && 'error' in body
-      ? (body as ApiErrorBody).error
+      ? (body as Partial<ApiError>).error
       : undefined;
 
   const code =
