@@ -10,6 +10,8 @@ export interface BreadcrumbItem {
 interface AppShellProps {
   breadcrumbs?: BreadcrumbItem[];
   headerAction?: ReactNode;
+  headerNav?: ReactNode;
+  hideHeader?: boolean;
   fullWidth?: boolean;
   bleed?: boolean;
   headerTone?: 'light' | 'canopy';
@@ -19,6 +21,8 @@ interface AppShellProps {
 export function AppShell({
   breadcrumbs = [],
   headerAction,
+  headerNav,
+  hideHeader = false,
   fullWidth = false,
   bleed = false,
   headerTone = 'light',
@@ -44,6 +48,7 @@ export function AppShell({
         Skip to content
       </a>
 
+      {!hideHeader && (
       <header
         className={`shrink-0 border-b ${
           isCanopy
@@ -70,6 +75,12 @@ export function AppShell({
               />
               <span>Daybreak</span>
             </Link>
+
+            {headerNav && (
+              <div className="ml-16 hidden items-center gap-7 text-[15px] md:flex">
+                {headerNav}
+              </div>
+            )}
 
             {breadcrumbs.length > 0 && (
               <nav
@@ -115,6 +126,7 @@ export function AppShell({
           {headerAction && <div className="shrink-0">{headerAction}</div>}
         </div>
       </header>
+      )}
 
       <main
         id="main-content"

@@ -1,5 +1,5 @@
 import type { Graph, GraphEdge, GraphNode } from "../graph.schema";
-import { layoutGraph } from "../graph.layout";
+import { layoutGraph, layoutGraphTopToBottom } from "../graph.layout";
 import { ancestorsOf, applyInputOverrides, provenanceChain, topoLevels, upstreamOf } from "../graph.utils";
 
 const position = { x: 0, y: 0 };
@@ -83,4 +83,17 @@ test("layoutGraph assigns left-to-right positions by topological level", () => {
   expect(byId.get("brief1")?.x).toBe(560);
   expect(byId.get("ai_a")?.y).toBe(0);
   expect(byId.get("ai_b")?.y).toBe(160);
+});
+
+test("layoutGraphTopToBottom stacks topological levels vertically and centers rows", () => {
+  const laidOut = layoutGraphTopToBottom(diamond());
+  const byId = new Map(laidOut.nodes.map((node) => [node.id, node.position]));
+  expect(byId.get("in1")?.y).toBe(0);
+  expect(byId.get("ai_a")?.y).toBe(140);
+  expect(byId.get("ai_b")?.y).toBe(140);
+  expect(byId.get("brief1")?.y).toBe(280);
+  expect(byId.get("ai_a")?.x).toBe(0);
+  expect(byId.get("ai_b")?.x).toBe(260);
+  expect(byId.get("in1")?.x).toBe(130);
+  expect(byId.get("brief1")?.x).toBe(130);
 });

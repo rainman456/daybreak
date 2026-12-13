@@ -1,12 +1,10 @@
 import {
   AlertCircle,
-  CheckCircle2,
   Copy,
   History,
   Link2,
   Loader2,
   Play,
-  Plus,
   Save,
   SlidersHorizontal,
   X,
@@ -22,18 +20,22 @@ import {
   updateNodeInGraph,
 } from '../features/editor/graphMutations';
 import { createStarterWorkflow } from '../features/editor/starterWorkflow';
+import { useGraphHistory } from '../features/editor/useGraphHistory';
 import { describeError, extractServerValidationIssues } from '../features/errors/errorUtils';
 import { NodeInspector } from '../features/graph/NodeInspector';
 import { WorkflowCanvas } from '../features/graph/WorkflowCanvas';
+import type { GraphDirection } from '../features/graph/WorkflowNode';
 import { AppShell } from '../features/layout/AppShell';
-import { OnboardingHint } from '../features/onboarding/OnboardingHint';
+import { BrandMark } from '../features/layout/BrandMark';
+import { BriefTracePanel } from '../features/run/BriefTracePanel';
 import { RunHistoryPanel, type RunHistoryState } from '../features/run/RunHistoryPanel';
 import { RunInputsPanel } from '../features/run/RunInputsPanel';
+import { RunInputsSheet } from '../features/run/RunInputsSheet';
 import { RunOutcomePanel } from '../features/run/RunOutcomePanel';
 import { RunSummaryBar } from '../features/run/RunSummaryBar';
 import { useRunProvenance } from '../features/run/useRunProvenance';
 import { useWorkflowRunner } from '../features/run/useWorkflowRunner';
-import { applyInputOverrides } from '../graph';
+import { applyInputOverrides, layoutGraph, layoutGraphTopToBottom } from '../graph';
 import {
   addOwnedWorkflowId,
   getEditToken,
@@ -76,12 +78,10 @@ interface RouteLocationState {
   initialWorkflow?: Workflow;
 }
 
-const ADD_NODE_ACTIONS: ReadonlyArray<{ type: NodeType; label: string }> = [
-  { type: 'input', label: 'Input' },
-  { type: 'ai', label: 'AI step' },
-  { type: 'join', label: 'Join' },
-  { type: 'brief', label: 'Brief' },
-];
+interface HistoryEntry {
+  workflow: Workflow;
+  direction: GraphDirection;
+}
 
 function serializeWorkflowContent(workflow: Workflow): string {
   return JSON.stringify({
@@ -113,6 +113,14 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<SaveError | null>(null);
   const [runHistory, setRunHistory] = useState<RunHistoryState>({ status: 'loading' });
+  const [direction, setDirection] = useState<GraphDirection>('LR');
+  const [inputsModalOpen, setInputsModalOpen] = useState(false);
+  const [stage, setStage] = useState<'1' | '2' | '3'>('2');
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const history = useGraphHistory<HistoryEntry>();
 
   const historyRequestRef = useRef(0);
 
@@ -148,11 +156,13 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
 
   const loadWorkflow = useCallback(
     async (signal?: { cancelled: boolean }) => {
+      history.clear();
       setSelectedNodeId(null);
       setInputOverrides({});
       setActivePanel(null);
       setSaveError(null);
       setIsSaving(false);
+      setInputsModalOpen(false);
 
       if (isNew) {
         const starter = createStarterWorkflow();
@@ -213,7 +223,7 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
         }
       }
     },
-    [isNew, loadRunHistory, workflowId],
+    [history.clear, isNew, loadRunHistory, workflowId],
   );
 
   useEffect(() => {
@@ -226,6 +236,8 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
   }, [loadWorkflow]);
 
   const isEditable = state.status === 'ready' && state.canEdit;
+
+  const currentGraph = state.status === 'ready' ? state.workflow.graph : null;
 
   const isDirty = useMemo(() => {
     if (state.status !== 'ready') return false;
@@ -254,9 +266,80 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
     [mutateWorkflow],
   );
 
+  const pushHistory = useCallback(() => {
+    const current = stateRef.current;
+    if (current.status === 'ready') history.push({ workflow: current.workflow, direction });
+  }, [direction, history]);
+
+  const applyHistoryWorkflow = useCallback((workflow: Workflow) => {
+    const normalized = { ...workflow, nodeCount: workflow.graph.nodes.length };
+    setState((prev) => (prev.status === 'ready' ? { ...prev, workflow: normalized } : prev));
+    setSelectedNodeId((current) =>
+      current && normalized.graph.nodes.some((node) => node.id === current) ? current : null,
+    );
+    setInputOverrides((prev) => {
+      const validIds = new Set(
+        normalized.graph.nodes.filter((node) => node.type === 'input').map((node) => node.id),
+      );
+      const next: Record<string, string> = {};
+      for (const [id, text] of Object.entries(prev)) {
+        if (validIds.has(id)) next[id] = text;
+      }
+      return next;
+    });
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    const current = stateRef.current;
+    if (current.status !== 'ready') return;
+    const previous = history.undo({ workflow: current.workflow, direction });
+    if (previous) {
+      setDirection(previous.direction);
+      applyHistoryWorkflow(previous.workflow);
+    }
+  }, [applyHistoryWorkflow, direction, history]);
+
+  const handleRedo = useCallback(() => {
+    const current = stateRef.current;
+    if (current.status !== 'ready') return;
+    const next = history.redo({ workflow: current.workflow, direction });
+    if (next) {
+      setDirection(next.direction);
+      applyHistoryWorkflow(next.workflow);
+    }
+  }, [applyHistoryWorkflow, direction, history]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (
+        target &&
+        (target.closest('input, textarea, select') || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (!event.ctrlKey && !event.metaKey) return;
+      const key = event.key.toLowerCase();
+      if (key === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) {
+          handleRedo();
+        } else {
+          handleUndo();
+        }
+      } else if (key === 'y') {
+        event.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleRedo, handleUndo]);
+
   const handleAddNode = useCallback(
     (type: NodeType) => {
       if (state.status !== 'ready') return;
+      pushHistory();
       const result = addNodeToGraph(state.workflow.graph, type);
       setState({
         ...state,
@@ -268,7 +351,7 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
       });
       setSelectedNodeId(result.node.id);
     },
-    [state],
+    [pushHistory, state],
   );
 
   const handleUpdateNode = useCallback(
@@ -292,6 +375,7 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
 
   const handleDeleteNode = useCallback(
     (nodeId: string) => {
+      pushHistory();
       mutateGraph((graph) => deleteNodeFromGraph(graph, nodeId));
       setSelectedNodeId((current) => (current === nodeId ? null : current));
       setInputOverrides((prev) => {
@@ -301,27 +385,49 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
         return next;
       });
     },
-    [mutateGraph],
+    [mutateGraph, pushHistory],
   );
 
   const handleConnectNodes = useCallback(
     (source: string, target: string) => {
+      pushHistory();
       mutateGraph((graph) => connectNodesInGraph(graph, source, target));
     },
-    [mutateGraph],
+    [mutateGraph, pushHistory],
   );
 
   const handleDisconnectEdge = useCallback(
     (edgeId: string) => {
+      pushHistory();
       mutateGraph((graph) => disconnectEdgeFromGraph(graph, edgeId));
     },
-    [mutateGraph],
+    [mutateGraph, pushHistory],
+  );
+
+  const handleReconnectEdge = useCallback(
+    (edgeId: string, source: string, target: string) => {
+      pushHistory();
+      mutateGraph((graph) =>
+        connectNodesInGraph(disconnectEdgeFromGraph(graph, edgeId), source, target),
+      );
+    },
+    [mutateGraph, pushHistory],
+  );
+
+  const handleDirectionChange = useCallback(
+    (next: GraphDirection) => {
+      if (next === direction) return;
+      pushHistory();
+      setDirection(next);
+      mutateGraph((graph) => (next === 'TB' ? layoutGraphTopToBottom(graph) : layoutGraph(graph)));
+    },
+    [direction, mutateGraph, pushHistory],
   );
 
   const inputNodes = useMemo<InputNode[]>(() => {
-    if (state.status !== 'ready') return [];
-    return state.workflow.graph.nodes.filter((node): node is InputNode => node.type === 'input');
-  }, [state]);
+    if (!currentGraph) return [];
+    return currentGraph.nodes.filter((node): node is InputNode => node.type === 'input');
+  }, [currentGraph]);
 
   const activeOverrides = useMemo(() => {
     const validIds = new Set(inputNodes.map((node) => node.id));
@@ -362,18 +468,18 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
   }, []);
 
   const editValidationIssues = useMemo(() => {
-    if (state.status !== 'ready' || !isEditable) {
+    if (!currentGraph || !isEditable) {
       return [];
     }
-    return validateGraph(state.workflow.graph);
-  }, [isEditable, state]);
+    return validateGraph(currentGraph);
+  }, [currentGraph, isEditable]);
 
   const runValidationIssues = useMemo(() => {
-    if (state.status !== 'ready') {
+    if (!currentGraph) {
       return [];
     }
-    return validateGraph(applyInputOverrides(state.workflow.graph, activeOverrides));
-  }, [activeOverrides, state]);
+    return validateGraph(applyInputOverrides(currentGraph, activeOverrides));
+  }, [activeOverrides, currentGraph]);
 
   const graphWideIssues = useMemo(
     () => editValidationIssues.filter((issue) => !issue.nodeId),
@@ -525,15 +631,17 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
     (runner.activeRun.status === 'succeeded' || runner.activeRun.status === 'failed');
 
   const togglePanel = (panel: Exclude<ActivePanel, null>) => {
-    setActivePanel((current) => (current === panel ? null : panel));
+    const next = activePanel === panel ? null : panel;
+    setActivePanel(next);
+    setStage(next === 'inputs' ? '1' : '2');
   };
 
   const nodeLabelsById = useMemo<ReadonlyMap<string, string>>(() => {
-    if (state.status !== 'ready') return new Map();
+    if (!currentGraph) return new Map();
     return new Map(
-      state.workflow.graph.nodes.map((node) => [node.id, node.data.label.trim() || node.id]),
+      currentGraph.nodes.map((node) => [node.id, node.data.label.trim() || node.id]),
     );
-  }, [state]);
+  }, [currentGraph]);
 
   const combinedEditIssues = useMemo(() => {
     if (!saveError || saveError.issues.length === 0) {
@@ -581,6 +689,7 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
   return (
     <AppShell
       fullWidth
+      hideHeader={state.status === 'ready'}
       breadcrumbs={[
         { label: 'Workflows', to: '/' },
         { label: breadcrumbLabel },
@@ -643,9 +752,20 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
 
       {state.status === 'ready' && (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="shrink-0 border-b border-harbor-rule bg-white px-5 py-3 sm:px-7">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
-              <div className="min-w-0 flex-1">
+          <header className="shrink-0 border-b border-studio-border bg-white">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6 lg:flex-nowrap">
+              <Link
+                to="/"
+                className="order-1 inline-flex shrink-0 items-center gap-2 rounded-md font-display text-[17px] font-bold tracking-[-0.02em] text-harbor-ink whitespace-nowrap transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-harbor-accent"
+              >
+                <BrandMark size={24} className="shrink-0 text-harbor-accent" />
+                <span>Daybreak</span>
+              </Link>
+              <span
+                aria-hidden="true"
+                className="order-1 hidden h-[26px] w-px shrink-0 bg-studio-border sm:block"
+              />
+              <div className="order-3 min-w-0 w-full lg:order-none lg:w-auto lg:flex-1">
                 {isEditable ? (
                   <div className="space-y-0.5">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -662,10 +782,10 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
                             mutateWorkflow((workflow) => ({ ...workflow, name: value }));
                           }}
                           placeholder="Workflow name"
-                          className="-ml-1.5 min-w-[180px] max-w-sm rounded-md border border-transparent px-1.5 py-0.5 font-display text-lg font-bold tracking-[-0.02em] text-harbor-ink transition-colors hover:border-harbor-border focus:border-harbor-accent focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-harbor-accent"
+                          className="-ml-1.5 min-w-[180px] max-w-sm rounded-md border border-transparent px-1.5 py-0.5 font-display text-[15px] font-semibold tracking-[-0.015em] text-harbor-ink transition-colors hover:border-studio-border focus:border-harbor-accent focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-harbor-accent"
                         />
                       </h1>
-                      <p className="shrink-0 text-xs text-harbor-muted tabular-nums whitespace-nowrap">
+                      <p className="shrink-0 text-[11px] text-studio-muted tabular-nums whitespace-nowrap">
                         <span className={isDirty ? 'font-medium text-harbor-accent' : ''}>
                           {saveStatusText}
                         </span>{' '}
@@ -687,16 +807,16 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
                         mutateWorkflow((workflow) => ({ ...workflow, description: value }));
                       }}
                       placeholder="Add a short description (optional)"
-                      className="-ml-1.5 w-full max-w-xl rounded-md border border-transparent px-1.5 py-0.5 text-[13.5px] text-harbor-ink-soft placeholder:text-harbor-muted transition-colors hover:border-harbor-border focus:border-harbor-accent focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-harbor-accent"
+                      className="-ml-1.5 w-full max-w-xl rounded-md border border-transparent px-1.5 py-0.5 text-xs text-studio-ink-soft placeholder:text-studio-muted transition-colors hover:border-studio-border focus:border-harbor-accent focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-harbor-accent"
                     />
                   </div>
                 ) : (
                   <>
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                      <h1 className="truncate font-display text-lg font-bold tracking-[-0.02em] text-harbor-ink">
+                      <h1 className="truncate font-display text-[15px] font-semibold tracking-[-0.015em] text-harbor-ink">
                         {state.workflow.name}
                       </h1>
-                      <p className="shrink-0 text-xs text-harbor-muted tabular-nums whitespace-nowrap">
+                      <p className="shrink-0 text-[11px] text-studio-muted tabular-nums whitespace-nowrap">
                         {state.workflow.isTemplate ? 'Template · ' : ''}
                         {saveStatusText} · {state.workflow.graph.nodes.length}{' '}
                         {state.workflow.graph.nodes.length === 1 ? 'node' : 'nodes'} ·{' '}
@@ -716,7 +836,38 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
                 )}
               </div>
 
-              <div className="flex shrink-0 flex-col items-start gap-1 lg:items-end">
+              <nav
+                aria-label="Stages"
+                className="order-4 flex w-full items-center justify-center gap-0.5 rounded-[10px] border border-studio-border bg-studio-linen p-[3px] lg:order-none lg:w-auto lg:flex-none"
+              >
+                {(
+                  [
+                    ['1', '1. Run inputs'],
+                    ['2', '2. Workflow graph'],
+                    ['3', '3. Brief & trace'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={stage === key}
+                    onClick={() => {
+                      setStage(key);
+                      setActivePanel(key === '1' ? 'inputs' : null);
+                      if (key === '3') setOutcomeCollapsed(false);
+                    }}
+                    className={`rounded-[7px] px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent ${
+                      stage === key
+                        ? 'bg-studio-sage text-studio-ink'
+                        : 'text-studio-ink-soft hover:text-studio-ink'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </nav>
+
+              <div className="order-2 ml-auto flex shrink-0 flex-col items-start gap-1 lg:order-none lg:items-end">
                 <div className="flex flex-wrap items-center gap-2">
                   {!state.isNew && (
                     <>
@@ -727,8 +878,8 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
                         onClick={() => togglePanel('runs')}
                         className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[12.5px] font-medium tabular-nums whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent ${
                           activePanel === 'runs'
-                            ? 'bg-harbor-tint text-harbor-accent font-semibold'
-                            : 'text-harbor-ink-soft hover:bg-harbor-hover hover:text-harbor-accent'
+                            ? 'bg-studio-sage text-studio-ink font-semibold'
+                            : 'text-studio-ink-soft hover:bg-studio-linen hover:text-studio-ink'
                         }`}
                       >
                         {runHistory.status === 'loading' ? (
@@ -751,8 +902,8 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
                         onClick={() => togglePanel('share')}
                         className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[12.5px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent ${
                           activePanel === 'share'
-                            ? 'bg-harbor-tint text-harbor-accent font-semibold'
-                            : 'text-harbor-ink-soft hover:bg-harbor-hover hover:text-harbor-accent'
+                            ? 'bg-studio-sage text-studio-ink font-semibold'
+                            : 'text-studio-ink-soft hover:bg-studio-linen hover:text-studio-ink'
                         }`}
                       >
                         <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -768,8 +919,8 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
                       onClick={() => togglePanel('inputs')}
                       className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[12.5px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent ${
                         activePanel === 'inputs'
-                          ? 'bg-harbor-tint text-harbor-accent font-semibold'
-                          : 'text-harbor-ink-soft hover:bg-harbor-hover hover:text-harbor-accent'
+                        ? 'bg-studio-sage text-studio-ink font-semibold'
+                        : 'text-studio-ink-soft hover:bg-studio-linen hover:text-studio-ink'
                       }`}
                     >
                       <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -784,7 +935,7 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
                       type="button"
                       disabled={saveDisabled}
                       onClick={() => void handleSave()}
-                      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[9px] border border-harbor-border bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-harbor-ink whitespace-nowrap transition-colors hover:bg-harbor-hover disabled:cursor-not-allowed disabled:border-harbor-rule disabled:text-harbor-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent"
+                      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[9px] border border-studio-border bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-studio-ink whitespace-nowrap transition-colors hover:bg-studio-linen disabled:cursor-not-allowed disabled:border-studio-rule disabled:text-studio-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent"
                     >
                       {isSaving ? (
                         <Loader2
@@ -801,7 +952,7 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
                       type="button"
                       disabled={isSaving}
                       onClick={() => void handleSaveAsNew(true)}
-                      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[9px] border border-harbor-border bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-harbor-ink whitespace-nowrap transition-colors hover:bg-harbor-hover disabled:cursor-not-allowed disabled:text-harbor-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent"
+                      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[9px] border border-studio-border bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-studio-ink whitespace-nowrap transition-colors hover:bg-studio-linen disabled:cursor-not-allowed disabled:text-studio-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent"
                     >
                       {isSaving ? (
                         <Loader2
@@ -824,7 +975,7 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
                         : undefined
                     }
                     onClick={handleStartRun}
-                    className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[9px] bg-harbor-accent px-4 py-1.5 text-[12.5px] font-semibold text-white whitespace-nowrap transition-colors hover:bg-harbor-accent-hover disabled:cursor-not-allowed disabled:bg-harbor-border disabled:text-harbor-ink-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent"
+                    className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[9px] bg-studio-primary px-4 py-1.5 text-[12.5px] font-semibold text-white whitespace-nowrap transition-colors hover:bg-studio-primary-hover disabled:cursor-not-allowed disabled:bg-studio-border disabled:text-studio-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent"
                   >
                     {runner.isRunning ? (
                       <>
@@ -862,55 +1013,7 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
                 )}
               </div>
             </div>
-
-            {isEditable && (
-              <div
-                role="toolbar"
-                aria-label="Add workflow node"
-                className="mt-3 flex flex-wrap items-center justify-between gap-4 border-t border-harbor-rule pt-2.5"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="mr-1 text-xs font-medium text-harbor-muted">Add node</span>
-                  {ADD_NODE_ACTIONS.map((action) => (
-                    <button
-                      key={action.type}
-                      type="button"
-                      aria-label={`Add ${action.label.toLowerCase()} node`}
-                      onClick={() => handleAddNode(action.type)}
-                      className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-[8px] border border-harbor-border bg-white px-3 py-1 text-xs font-medium text-harbor-ink whitespace-nowrap transition-colors hover:border-harbor-accent-soft hover:bg-harbor-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent"
-                    >
-                      <Plus className="h-3.5 w-3.5 text-harbor-accent" aria-hidden="true" />
-                      <span>{action.label}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <div role="status" aria-live="polite" className="shrink-0 text-xs tabular-nums">
-                  {editValidationIssues.length === 0 ? (
-                    <span className="inline-flex items-center gap-1.5 font-medium text-green-800 whitespace-nowrap">
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>0 issues</span>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      aria-label={`Show ${editValidationIssues.length} validation ${editValidationIssues.length === 1 ? 'issue' : 'issues'} in inspector`}
-                      onClick={() => setSelectedNodeId(null)}
-                      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-red-700 whitespace-nowrap transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent"
-                    >
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>
-                        {editValidationIssues.length}{' '}
-                        {editValidationIssues.length === 1 ? 'issue' : 'issues'}
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <OnboardingHint />
+          </header>
 
           {saveError && (
             <div
@@ -987,18 +1090,6 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
             />
           )}
 
-          {activePanel === 'inputs' && inputNodes.length > 0 && (
-            <RunInputsPanel
-              inputNodes={inputNodes}
-              overrides={activeOverrides}
-              disabled={runner.isRunning}
-              onChangeOverride={handleChangeOverride}
-              onResetOverride={handleResetOverride}
-              onResetAll={() => setInputOverrides({})}
-              onClose={() => setActivePanel(null)}
-            />
-          )}
-
           <RunSummaryBar
             workflowId={state.workflow.id}
             state={runner.state}
@@ -1025,8 +1116,33 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
             </div>
           )}
 
-          <div className="relative flex min-h-0 flex-1 flex-col bg-harbor-wash-b md:flex-row md:gap-2.5 md:p-2.5">
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col md:gap-2.5">
+          <div className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-hidden bg-studio-linen p-3 lg:flex-row lg:p-4">
+            {activePanel === 'inputs' && inputNodes.length > 0 && (
+              <div className="order-2 flex max-h-[45vh] min-h-0 shrink-0 flex-col lg:order-none lg:max-h-none lg:w-[292px]">
+                <RunInputsSheet
+                  inputNodes={inputNodes}
+                  overrides={activeOverrides}
+                  disabled={runner.isRunning}
+                  runDisabled={runDisabledReason !== null}
+                  selectedInputId={
+                    selectedNodeId && inputNodes.some((node) => node.id === selectedNodeId)
+                      ? selectedNodeId
+                      : null
+                  }
+                  onSelectInput={setSelectedNodeId}
+                  onChangeOverride={handleChangeOverride}
+                  onResetOverride={handleResetOverride}
+                  onResetAll={() => setInputOverrides({})}
+                  onExpand={() => setInputsModalOpen(true)}
+                  onCollapse={() => {
+                    setActivePanel(null);
+                    setStage('2');
+                  }}
+                  onRunFlow={handleStartRun}
+                />
+              </div>
+            )}
+            <div className="order-1 flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:order-none">
               <WorkflowCanvas
                 workflowKey={state.workflow.id}
                 graph={state.workflow.graph}
@@ -1037,12 +1153,21 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
                 nodeStatuses={nodeStatuses}
                 highlightedNodeIds={highlightedNodeIds}
                 directSourceNodeIds={directSourceNodeIds}
+                direction={direction}
+                onDirectionChange={handleDirectionChange}
+                canUndo={history.canUndo}
+                canRedo={history.canRedo}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+                onAddNode={handleAddNode}
+                onNodeDragStart={pushHistory}
                 onConnectNodes={handleConnectNodes}
                 onDisconnectEdge={handleDisconnectEdge}
+                onReconnectEdge={handleReconnectEdge}
                 onDeleteNode={handleDeleteNode}
                 onMoveNode={handleMoveNode}
               />
-              {showOutcomePanel && runner.activeRun && (
+              {showOutcomePanel && runner.activeRun && stage !== '3' && (
                 <RunOutcomePanel
                   run={runner.activeRun}
                   selectedSegmentIndex={selectedSegmentIndex}
@@ -1054,19 +1179,54 @@ export function WorkflowRoute({ isNew = false }: WorkflowRouteProps) {
                 />
               )}
             </div>
-            <NodeInspector
-              graph={state.workflow.graph}
-              selectedNodeId={selectedNodeId}
-              onSelectNode={setSelectedNodeId}
-              editable={isEditable}
-              issues={combinedEditIssues}
-              nodeRunsById={nodeRunsById}
-              onUpdateNode={handleUpdateNode}
-              onDeleteNode={handleDeleteNode}
-              onConnectNodes={handleConnectNodes}
-              onDisconnectEdge={handleDisconnectEdge}
-            />
+            {stage === '3' ? (
+              <BriefTracePanel
+                run={runner.activeRun}
+                selectedSegmentIndex={selectedSegmentIndex}
+                onSelectSegment={setSelectedSegmentIndex}
+                onSelectNode={setSelectedNodeId}
+              />
+            ) : (
+              <NodeInspector
+                graph={state.workflow.graph}
+                selectedNodeId={selectedNodeId}
+                onSelectNode={setSelectedNodeId}
+                editable={isEditable}
+                issues={combinedEditIssues}
+                nodeRunsById={nodeRunsById}
+                onUpdateNode={handleUpdateNode}
+                onDeleteNode={handleDeleteNode}
+                onConnectNodes={handleConnectNodes}
+                onDisconnectEdge={handleDisconnectEdge}
+              />
+            )}
           </div>
+
+          {inputsModalOpen && inputNodes.length > 0 && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-studio-ink/35 p-4 backdrop-blur-[2px]"
+              role="presentation"
+              onClick={() => setInputsModalOpen(false)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Run inputs editor"
+                className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-[18px] border border-studio-border bg-white shadow-[0_20px_48px_rgba(17,42,27,0.18)]"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <RunInputsPanel
+                  inputNodes={inputNodes}
+                  overrides={activeOverrides}
+                  disabled={runner.isRunning}
+                  onChangeOverride={handleChangeOverride}
+                  onResetOverride={handleResetOverride}
+                  onResetAll={() => setInputOverrides({})}
+                  onClose={() => setInputsModalOpen(false)}
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
     </AppShell>

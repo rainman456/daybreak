@@ -126,7 +126,7 @@ export function NodeInspector({
         type="button"
         aria-expanded={false}
         onClick={() => setIsExpanded(true)}
-        className="conservatory-panel-shadow absolute top-3 right-3 z-10 inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-harbor-border bg-white px-3 py-1.5 text-xs font-semibold text-harbor-ink whitespace-nowrap tabular-nums transition-colors hover:border-harbor-accent-soft hover:bg-harbor-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent md:top-5 md:right-5"
+        className="conservatory-panel-shadow absolute top-1/2 right-3 z-10 inline-flex min-h-9 -translate-y-1/2 items-center gap-1.5 rounded-[10px] border border-studio-border bg-white px-3 py-1.5 text-xs font-semibold text-harbor-ink whitespace-nowrap tabular-nums transition-colors hover:border-harbor-accent-soft hover:bg-harbor-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent md:right-4"
       >
         <PanelRightOpen className="h-3.5 w-3.5 text-harbor-accent" aria-hidden="true" />
         <span>Inspector</span>
@@ -142,10 +142,10 @@ export function NodeInspector({
   return (
     <aside
       aria-label="Node configuration"
-      className="md:conservatory-panel-shadow max-h-[38vh] shrink-0 overflow-y-auto border-t border-harbor-border bg-white md:h-full md:max-h-none md:w-[272px] md:rounded-2xl md:border lg:w-[292px]"
+      className="max-h-[38vh] shrink-0 overflow-y-auto border-t border-studio-border bg-studio-sage md:h-full md:max-h-none md:w-[272px] md:rounded-2xl md:border lg:w-[316px]"
     >
       {selectedNode ? (
-        <div className="p-4">
+        <div className="m-3 rounded-xl border border-studio-border bg-white p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-medium text-harbor-muted">
@@ -165,17 +165,30 @@ export function NodeInspector({
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                onSelectNode(null);
-                setIsExpanded(false);
-              }}
-              aria-label="Clear node selection"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-harbor-muted transition-colors hover:bg-harbor-hover hover:text-harbor-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="flex shrink-0 items-center gap-0.5">
+              {editable && onDeleteNode && (
+                <button
+                  type="button"
+                  onClick={() => onDeleteNode(selectedNode.id)}
+                  aria-label="Delete node"
+                  title="Delete node"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-harbor-muted transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectNode(null);
+                  setIsExpanded(false);
+                }}
+                aria-label="Clear node selection"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-harbor-muted transition-colors hover:bg-harbor-hover hover:text-harbor-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           {editable && selectedNodeIssues.length > 0 && (
@@ -461,14 +474,9 @@ export function NodeInspector({
 
               {onDeleteNode && (
                 <div className="border-t border-harbor-rule pt-5">
-                  <button
-                    type="button"
-                    onClick={() => onDeleteNode(selectedNode.id)}
-                    className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-[9px] border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 whitespace-nowrap transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor-accent"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    <span>Delete node</span>
-                  </button>
+                  <p className="text-xs leading-relaxed text-harbor-muted">
+                    Removing this node also removes its incoming and outgoing connections.
+                  </p>
                 </div>
               )}
             </div>
@@ -545,7 +553,7 @@ export function NodeInspector({
           )}
         </div>
       ) : (
-        <div className="p-4">
+        <div className="m-3 rounded-xl border border-studio-border bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-sm font-semibold tracking-[-0.01em] text-harbor-ink">
               Inspector

@@ -6,6 +6,7 @@ import { NODE_RUN_STATUS_META } from '../run/runStatusMeta';
 import { NODE_TYPE_META } from './nodeMeta';
 
 export type ProvenanceRole = 'direct' | 'ancestor' | 'dimmed';
+export type GraphDirection = 'TB' | 'LR';
 
 export interface WorkflowNodeData extends Record<string, unknown> {
   nodeType: NodeType;
@@ -15,6 +16,7 @@ export interface WorkflowNodeData extends Record<string, unknown> {
   firstIssueMessage?: string;
   runStatus?: NodeRunStatus;
   provenanceRole?: ProvenanceRole;
+  direction?: GraphDirection;
 }
 
 export type FlowWorkflowNode = Node<WorkflowNodeData, 'workflowNode'>;
@@ -40,79 +42,84 @@ export function WorkflowNode({ data, selected }: NodeProps<FlowWorkflowNode>) {
   const runStatus = data.runStatus;
   const provenanceRole = data.provenanceRole;
   const displayLabel = data.label.trim().length > 0 ? data.label : 'Untitled node';
+  const direction: GraphDirection = data.direction ?? 'LR';
+  const vertical = direction === 'TB';
 
   const surfaceClass = selected
-    ? 'border-harbor-accent bg-white ring-2 ring-harbor-accent/20'
+    ? 'border-studio-amber ring-2 ring-studio-amber/60'
     : provenanceRole === 'direct'
-      ? 'border-harbor-accent bg-harbor-tint-strong/55 ring-2 ring-harbor-accent/20'
+      ? 'border-studio-provenance ring-2 ring-studio-provenance/20'
       : provenanceRole === 'ancestor'
-        ? 'border-harbor-accent-soft bg-harbor-hover'
+        ? 'border-studio-sage-ink/40 bg-studio-linen'
         : hasIssues || runStatus === 'failed'
-          ? 'border-red-300 bg-white hover:border-red-400'
+          ? 'border-red-300 hover:border-red-400'
           : runStatus === 'running'
-            ? 'border-harbor-accent-soft bg-white hover:border-harbor-accent'
-            : 'border-harbor-border bg-white hover:border-harbor-edge';
+            ? 'border-studio-provenance/50'
+            : 'border-studio-border hover:border-studio-edge';
 
   const opacityClass = !selected && provenanceRole === 'dimmed' ? 'opacity-40' : 'opacity-100';
 
   const handleClass = editable
-    ? '!h-3 !w-3 !border-2 !border-white !bg-harbor-edge hover:!bg-harbor-accent'
-    : '!h-2.5 !w-2.5 !border-2 !border-white !bg-harbor-edge';
+    ? '!h-2.5 !w-2.5 !border-[1.5px] !border-studio-sage-ink !bg-white hover:!bg-studio-sage-ink'
+    : '!h-2 !w-2 !border-[1.5px] !border-studio-sage-ink !bg-white';
+
+  const targetPosition = vertical ? Position.Top : Position.Left;
+  const sourcePosition = vertical ? Position.Bottom : Position.Right;
 
   return (
     <div
-      className={`conservatory-node-shadow w-[232px] rounded-[14px] border px-4 py-3.5 text-left transition-[border-color,background-color,opacity,box-shadow] ${surfaceClass} ${opacityClass}`}
+      className={`w-[196px] rounded-xl border bg-white px-3 py-2.5 text-left shadow-[0_2px_8px_rgba(17,36,25,0.05),0_1px_2px_rgba(17,36,25,0.03)] transition-[border-color,background-color,opacity,box-shadow] ${surfaceClass} ${opacityClass}`}
     >
       {meta.hasTarget && (
         <Handle
           type="target"
-          position={Position.Left}
+          position={targetPosition}
           isConnectable={editable}
           aria-hidden="true"
           className={handleClass}
         />
       )}
 
-      <div className={`flex items-center gap-1.5 text-xs font-medium ${meta.accentTextClass}`}>
-        <NodeTypeIcon type={data.nodeType} className="h-3.5 w-3.5 shrink-0" />
-        <span>{meta.label}</span>
+      <div className="flex items-center gap-2">
+        <span className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg bg-studio-linen text-studio-sage-ink">
+          <NodeTypeIcon type={data.nodeType} className="h-3.5 w-3.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p
+            className={`truncate text-[12.5px] leading-tight font-medium ${
+              data.label.trim().length > 0 ? 'text-studio-ink' : 'text-harbor-muted'
+            }`}
+            title={displayLabel}
+          >
+            {displayLabel}
+          </p>
+          <p className="mt-0.5 text-[10.5px] font-medium tracking-[0.02em] text-studio-muted uppercase">
+            {meta.label}
+          </p>
+        </div>
+        {runStatus && (
+          <span className={`shrink-0 ${NODE_RUN_STATUS_META[runStatus].textClass}`}>
+            <NodeRunStatusIcon status={runStatus} className="h-3.5 w-3.5 shrink-0" />
+          </span>
+        )}
       </div>
-      <p
-        className={`mt-1.5 truncate font-display text-[14.5px] font-semibold tracking-[-0.01em] ${
-          data.label.trim().length > 0 ? 'text-harbor-ink' : 'text-harbor-muted'
-        }`}
-        title={displayLabel}
-      >
-        {displayLabel}
-      </p>
 
       {hasIssues && (
         <div
-          className="mt-2.5 flex items-start gap-1.5 border-t border-red-100 pt-2 text-xs text-red-700"
+          className="mt-2 flex items-start gap-1.5 border-t border-red-100 pt-1.5 text-[11px] text-red-700"
           title={data.firstIssueMessage}
         >
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
           <span className="truncate">
-            {issueCount === 1
-              ? (data.firstIssueMessage ?? '1 issue')
-              : `${issueCount} issues`}
+            {issueCount === 1 ? (data.firstIssueMessage ?? '1 issue') : `${issueCount} issues`}
           </span>
-        </div>
-      )}
-
-      {runStatus && (
-        <div
-          className={`mt-2.5 flex items-center gap-1.5 border-t border-harbor-rule pt-2 text-xs font-medium ${NODE_RUN_STATUS_META[runStatus].textClass}`}
-        >
-          <NodeRunStatusIcon status={runStatus} />
-          <span>{NODE_RUN_STATUS_META[runStatus].label}</span>
         </div>
       )}
 
       {meta.hasSource && (
         <Handle
           type="source"
-          position={Position.Right}
+          position={sourcePosition}
           isConnectable={editable}
           aria-hidden="true"
           className={handleClass}

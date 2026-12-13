@@ -7,21 +7,39 @@
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-harbor-ink: #132119;
-  --color-harbor-ink-soft: #3d5246;
-  --color-harbor-muted: #52665a;
-  --color-harbor-accent: #1b633e;
-  --color-harbor-accent-hover: #144d30;
+  --color-harbor-ink-soft: #333635;
+  --color-harbor-muted: #898a8a;
+  --color-harbor-accent: #179868;
+  --color-harbor-accent-hover: #0f7a52;
   --color-harbor-accent-soft: #569172;
   --color-harbor-edge: #90aa9b;
   --color-harbor-wash-a: #e2efe5;
   --color-harbor-wash-b: #edf5ef;
-  --color-harbor-wash-c: #fafaf7;
+  --color-harbor-wash-c: #f9f9f7;
   --color-harbor-tint: #eaf2ec;
-  --color-harbor-tint-strong: #dfece2;
+  --color-harbor-tint-strong: #d1f1e7;
   --color-harbor-hover: #f3f8f4;
-  --color-harbor-border: #cbdbd0;
-  --color-harbor-border-soft: #dbe6de;
-  --color-harbor-rule: #e2ebe5;
+  --color-harbor-border: #dadedd;
+  --color-harbor-border-soft: #e8eae9;
+  --color-harbor-rule: #e8eae9;
+  --color-harbor-beige: #ebe7dd;
+
+  --color-studio-linen: #f8f8f5;
+  --color-studio-sage: #dfe5d6;
+  --color-studio-sage-hover: #d5dec9;
+  --color-studio-sage-recessed: #cfd8c3;
+  --color-studio-sage-ink: #475742;
+  --color-studio-amber: #f7dc92;
+  --color-studio-amber-soft: #fdf5dc;
+  --color-studio-border: #dfe3d8;
+  --color-studio-rule: #eaede4;
+  --color-studio-ink: #1d2922;
+  --color-studio-ink-soft: #4e5d53;
+  --color-studio-muted: #596660;
+  --color-studio-primary: #475742;
+  --color-studio-primary-hover: #38452f;
+  --color-studio-provenance: #1b633e;
+  --color-studio-edge: #83937d;
 
   --color-canopy-top: #558666;
   --color-canopy-bottom: #447355;
@@ -50,6 +68,10 @@
     var(--color-canopy-top) 0%,
     var(--color-canopy-bottom) 100%
   );
+}
+
+.hero-gradient {
+  background: linear-gradient(90deg, #ffffff 0%, #ffffff 25%, #f2fdf9 100%);
 }
 
 .conservatory-canvas {
